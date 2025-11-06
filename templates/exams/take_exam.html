@@ -1,0 +1,1079 @@
+{% extends 'accounts/student_base.html' %}
+{% load static %}
+
+{% block title %}{{ attempt.exam.title }} - EXAMTOS{% endblock %}
+
+{% block extra_head %}
+<!-- Python-based Person Detection Proctoring -->
+<script src="{% static 'js/python-person-detection.js' %}"></script>
+<!-- Tab Restriction Proctoring -->
+<script src="{% static 'js/tab-restriction-proctoring.js' %}"></script>
+<style>
+/* Enhanced Camera Proctoring UI */
+#proctoring-container {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    width: 240px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border: 2px solid #e5e7eb;
+    border-radius: 16px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    z-index: 1000;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+#proctoring-container.minimized {
+    width: 60px;
+    height: 60px;
+}
+
+#proctoring-container.minimized #camera-container {
+    display: none;
+}
+
+#proctoring-container.minimized .proctoring-info {
+    display: none;
+}
+
+#camera-container {
+    position: relative;
+    overflow: hidden;
+}
+
+#proctoring-video, #camera-container video {
+    width: 100%;
+    height: 140px;
+    object-fit: cover;
+    background: #1f2937;
+    border-radius: 12px 12px 0 0;
+}
+
+.video-overlay {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+}
+
+.status-dot.active { background: #10b981; }
+.status-dot.detecting { background: #f59e0b; }
+.status-dot.error { background: #ef4444; }
+
+.proctoring-info {
+    padding: 8px 12px;
+    background: rgba(249, 250, 251, 0.8);
+    backdrop-filter: blur(5px);
+}
+
+.proctoring-status {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.proctoring-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    font-size: 10px;
+    color: #6b7280;
+}
+
+.stat-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.proctoring-toggle {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(228, 88, 38, 0.9); /* Changed from blue to accent-orange */
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    z-index: 1001;
+    transition: all 0.2s ease;
+}
+
+.proctoring-toggle:hover {
+    background: rgba(228, 88, 38, 0.9); /* Changed from blue to accent-orange */
+    transform: scale(1.1);
+}
+
+/* Improved mobile responsive */
+@media (max-width: 1024px) {
+    #proctoring-container {
+        width: 200px;
+        top: 15px;
+        left: 15px;
+    }
+    
+    #proctoring-video, #camera-container video {
+        height: 120px;
+    }
+}
+
+@media (max-width: 768px) {
+    #proctoring-container {
+        width: 160px;
+        top: 10px;
+        left: 10px;
+    }
+    
+    #proctoring-video, #camera-container video {
+        height: 100px;
+    }
+    
+    .video-overlay {
+        font-size: 9px;
+        padding: 4px 6px;
+    }
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* Remove duplicate dashboard card styles since they're already defined in the base template */
+</style>
+{% endblock %}
+
+{% block student_content %}
+<!-- Enhanced Camera Proctoring Interface -->
+<div id="proctoring-container">
+    <div id="camera-container">
+        <!-- Video will be inserted here by JavaScript -->
+        <div class="video-overlay">
+            <div style="display: flex; align-items: center;">
+                <div class="status-dot active" id="status-dot"></div>
+                <span id="overlay-status">Python Detection</span>
+            </div>
+            <span id="person-count-overlay">1</span>
+        </div>
+    </div>
+    <div class="proctoring-info">
+        <div class="proctoring-status">
+            <span id="proctoring-message">System Ready</span>
+        </div>
+        <div class="proctoring-stats">
+            <div class="stat-item">
+                <span>Mode:</span>
+                <span id="exam-status" style="font-weight: bold; color: #10b981;">Python</span>
+            </div>
+            <div class="stat-item">
+                <span>Count:</span>
+                <span id="face-count" style="font-weight: bold; color: #10b981;">1</span>
+            </div>
+            <div class="stat-item">
+                <span>Tab Monitor:</span>
+                <span id="tab-status" style="font-weight: bold; color: #10b981;">Active</span>
+            </div>
+            <div class="stat-item">
+                <span>Violations:</span>
+                <span id="violation-count" style="font-weight: bold; color: #ef4444;">0</span>
+            </div>
+        </div>
+    </div>
+    <button class="proctoring-toggle" id="proctoring-toggle" title="Toggle camera view">
+        ⌄
+    </button>
+</div>
+
+<div class="dashboard-card" id="examContainer">
+    <div class="dashboard-card-body">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+            <h1 class="text-2xl font-bold text-primary">{{ attempt.exam.title }}</h1>
+            <div class="text-lg font-semibold bg-accent-red text-white py-1 px-3 rounded">
+                <span id="timer">{{ duration|default:60 }}:00</span>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="mb-6">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-sm font-medium text-gray-700">Progress</span>
+                <span class="text-sm text-gray-500" id="progressText">0 of {{ questions|length }} answered</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2">
+                <div class="bg-accent-orange h-2 rounded-full transition-all duration-300" id="progressBar" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <form method="post" id="examForm">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Question Display Area -->
+                <div class="lg:col-span-3">
+                    <!-- Single Question Container -->
+                    <div id="questionContainer" class="mb-6 p-6 border rounded-lg bg-light-beige">
+                        {% for question in questions %}
+                        <div class="question-slide {% if not forloop.first %}hidden{% endif %}" data-question-index="{{ forloop.counter0 }}" data-question-id="{{ question.id }}">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-xl font-semibold text-primary">Question {{ forloop.counter }} of {{ questions|length }}</h2>
+                                <span class="bg-accent-orange text-primary py-1 px-3 rounded-full text-sm font-medium">{{ question.topic.name }}</span>
+                            </div>
+
+                            <div class="mb-6">
+                                <p class="text-lg leading-relaxed text-gray-800">{{ question.text }}</p>
+                            </div>
+
+                            <div class="space-y-3">
+                                {% if question.question_type == 'mcq' %}
+                                    {% if question.choices.exists %}
+                                        <!-- Multiple Choice with actual choices -->
+                                        <div>
+                                            <label class="block font-medium mb-3 text-gray-700">Select your answer:</label>
+                                            <div class="space-y-2">
+                                                {% for choice in question.choices.all %}
+                                                <label class="flex items-center p-3 border rounded-lg hover:bg-accent-orange/10 cursor-pointer transition-colors">
+                                                    <input type="radio" name="question_{{ question.id }}" value="{{ choice.choice_text }}" class="mr-3 text-accent-orange focus:ring-accent-orange">
+                                                    <span class="font-medium text-gray-800 mr-2">{{ choice.choice_letter }}.</span>
+                                                    <span class="text-gray-700">{{ choice.choice_text }}</span>
+                                                </label>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    {% else %}
+                                        <!-- Fallback text input for MCQ without choices -->
+                                        <div>
+                                            <label class="block font-medium mb-2 text-gray-700">Your Answer:</label>
+                                            <input type="text" name="question_{{ question.id }}" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange" placeholder="Enter your answer">
+                                        </div>
+                                    {% endif %}
+                                {% elif question.question_type == 'tf' %}
+                                    <div>
+                                        <label class="block font-medium mb-3 text-gray-700">Select True or False:</label>
+                                        <div class="space-y-2">
+                                            <label class="flex items-center p-3 border rounded-lg hover:bg-accent-orange/10 cursor-pointer transition-colors">
+                                                <input type="radio" name="question_{{ question.id }}" value="True" class="mr-3 text-accent-orange focus:ring-accent-orange">
+                                                <span class="text-gray-700">True</span>
+                                            </label>
+                                            <label class="flex items-center p-3 border rounded-lg hover:bg-accent-orange/10 cursor-pointer transition-colors">
+                                                <input type="radio" name="question_{{ question.id }}" value="False" class="mr-3 text-accent-orange focus:ring-accent-orange">
+                                                <span class="text-gray-700">False</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                {% elif question.question_type == 'sa' or question.question_type == 'la' %}
+                                    <div>
+                                        <label class="block font-medium mb-2 text-gray-700">Your Answer:</label>
+                                        <textarea name="question_{{ question.id }}" rows="{% if question.question_type == 'la' %}6{% else %}4{% endif %}" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange resize-vertical" placeholder="Enter your answer here..."></textarea>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Navigation Buttons -->
+                    <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <button type="button" id="prevBtn" class="btn-secondary py-2 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                            </svg>
+                            Previous
+                        </button>
+
+                        <div class="flex flex-wrap gap-3 justify-center">
+                            <button type="button" id="saveBtn" class="btn-secondary py-2 px-6 rounded-lg">
+                                <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3-3m0 0l-3 3m3-3v12" />
+                                </svg>
+                                Save Progress
+                            </button>
+                            <button type="submit" id="submitBtn" class="btn-primary py-2 px-6 rounded-lg">
+                                <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                Submit Exam
+                            </button>
+                        </div>
+
+                        <button type="button" id="nextBtn" class="btn-primary py-2 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                            Next
+                            <svg class="w-4 h-4 inline ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Navigation Sidebar -->
+                <div class="lg:col-span-1">
+                    <div class="border rounded-lg p-4 bg-white sticky top-4">
+                        <h3 class="font-semibold mb-4 text-primary">Question Navigation</h3>
+                        <div class="grid grid-cols-5 gap-2 mb-4" id="questionNavigation">
+                            {% for question in questions %}
+                            <button type="button"
+                                    class="question-nav-btn w-10 h-10 rounded-lg text-sm font-medium flex items-center justify-center transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-accent-orange focus:ring-offset-1 bg-gray-100 text-gray-600 hover:bg-gray-200"
+                                    data-question-index="{{ forloop.counter0 }}"
+                                    title="Go to Question {{ forloop.counter }}">
+                                <span>{{ forloop.counter }}</span>
+                            </button>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Legend -->
+                        <div class="pt-4 border-t border-gray-200">
+                            <h4 class="font-medium mb-3 text-gray-700">Legend</h4>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 bg-accent-orange rounded mr-3"></div>
+                                    <span class="text-gray-600">Current Question</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 bg-green-100 border-2 border-green-500 rounded mr-3"></div>
+                                    <span class="text-gray-600">Answered</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 bg-gray-100 rounded mr-3"></div>
+                                    <span class="text-gray-600">Not Answered</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Stats -->
+                        <div class="mt-4 pt-4 border-t border-gray-200">
+                            <div class="text-center">
+                                <div class="text-2xl font-bold text-accent-orange" id="answeredCount">0</div>
+                                <div class="text-sm text-gray-500">Questions Answered</div>
+                            </div>
+                        </div>
+
+                        <!-- Auto-save Status -->
+                        <div class="mt-4 pt-4 border-t border-gray-200">
+                            <div class="flex items-center justify-center text-sm text-gray-500" id="autoSaveStatus">
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                Auto-save enabled
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- Camera Proctoring Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // The PythonPersonDetection class will be initialized automatically
+    // No complex configuration needed - it handles everything
+    
+    // Initialize Tab Restriction Proctoring
+    const tabRestrictionProctoring = new TabRestrictionProctoring({
+        onViolation: (type, reason, violation) => {
+            console.warn('Tab violation:', violation);
+            // Update UI
+            const violationCountElement = document.getElementById('violation-count');
+            if (violationCountElement) {
+                violationCountElement.textContent = violation.warningNumber;
+                violationCountElement.style.color = violation.warningNumber >= 3 ? '#dc2626' : '#ef4444';
+            }
+        },
+        onExamTerminate: (violationType, reason, violations) => {
+            console.error('Exam terminated due to tab restrictions:', reason);
+        }
+    });
+    
+    // Start tab monitoring when page is ready
+    setTimeout(() => {
+        tabRestrictionProctoring.start();
+        
+        // Update tab status in UI
+        const tabStatusElement = document.getElementById('tab-status');
+        if (tabStatusElement) {
+            tabStatusElement.textContent = 'Active';
+            tabStatusElement.style.color = '#10b981';
+        }
+    }, 1000);
+    
+    // Store reference for later use
+    window.tabRestrictionProctoring = tabRestrictionProctoring;
+    
+    // Exam Navigation System
+    class ExamNavigator {
+        constructor() {
+            this.currentQuestion = 0;
+            this.totalQuestions = parseInt('{{ questions|length }}');
+            this.answers = {};
+            this.timeRemaining = parseInt('{{ duration|default:60 }}') * 60; // Convert minutes to seconds
+            this.proctoringEnabled = true;
+
+            this.initializeElements();
+            this.initializeEventListeners();
+            this.initializeTimer();
+            this.updateDisplay();
+            this.loadSavedAnswers();
+        }
+
+        initializeElements() {
+            this.timerElement = document.getElementById('timer');
+            this.prevBtn = document.getElementById('prevBtn');
+            this.nextBtn = document.getElementById('nextBtn');
+            this.saveBtn = document.getElementById('saveBtn');
+            this.submitBtn = document.getElementById('submitBtn');
+            this.progressBar = document.getElementById('progressBar');
+            this.progressText = document.getElementById('progressText');
+            this.answeredCount = document.getElementById('answeredCount');
+            this.autoSaveStatus = document.getElementById('autoSaveStatus');
+            this.questionSlides = document.querySelectorAll('.question-slide');
+            this.navButtons = document.querySelectorAll('.question-nav-btn');
+        }
+
+        initializeEventListeners() {
+            // Navigation buttons
+            this.prevBtn.addEventListener('click', () => this.previousQuestion());
+            this.nextBtn.addEventListener('click', () => this.nextQuestion());
+            this.saveBtn.addEventListener('click', () => this.saveProgress());
+            this.submitBtn.addEventListener('click', (e) => {
+                const answeredQuestions = Array.from({length: this.totalQuestions}, (_, i) => i)
+                    .filter(i => this.isQuestionAnswered(i)).length;
+
+                if (answeredQuestions < this.totalQuestions) {
+                    const unanswered = this.totalQuestions - answeredQuestions;
+                    if (!confirm(`You have ${unanswered} unanswered question(s). Are you sure you want to submit the exam?`)) {
+                        e.preventDefault();
+                        return false;
+                    }
+                }
+
+                if (!confirm('Are you sure you want to submit your exam? This action cannot be undone.')) {
+                    e.preventDefault();
+                    return false;
+                }
+                
+                return true;
+            });
+
+            // Question navigation buttons
+            this.navButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const index = parseInt(btn.dataset.questionIndex);
+                    this.goToQuestion(index);
+                });
+            });
+
+            // Auto-save on input change
+            document.addEventListener('input', (e) => {
+                if (e.target.name && e.target.name.startsWith('question_')) {
+                    this.handleAnswerChange(e.target);
+                }
+            });
+
+            // Auto-save on radio button change
+            document.addEventListener('change', (e) => {
+                if (e.target.name && e.target.name.startsWith('question_')) {
+                    this.handleAnswerChange(e.target);
+                }
+            });
+
+            // Handle form submission
+            document.getElementById('examForm').addEventListener('submit', (e) => {
+                if (!this.isSubmitted) {
+                    this.isSubmitted = true;
+                    clearInterval(this.timerInterval);
+                    
+                    // Stop tab restriction monitoring
+                    if (window.tabRestrictionProctoring) {
+                        window.tabRestrictionProctoring.stop();
+                    }
+                    
+                    const submitBtn = document.getElementById('submitBtn');
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = 'Submitting...';
+                    
+                    return true;
+                } else {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
+            // Prevent accidental page refresh
+            window.addEventListener('beforeunload', (e) => {
+                if (!this.isSubmitted) {
+                    e.preventDefault();
+                    e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+                }
+            });
+        }
+
+        initializeTimer() {
+            this.updateTimer();
+            this.timerInterval = setInterval(() => this.updateTimer(), 1000);
+        }
+
+        updateTimer() {
+            const minutes = Math.floor(this.timeRemaining / 60);
+            const seconds = this.timeRemaining % 60;
+            this.timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            if (this.timeRemaining > 0) {
+                this.timeRemaining--;
+            } else {
+                this.autoSubmit();
+            }
+        }
+
+        nextQuestion() {
+            if (this.currentQuestion < this.totalQuestions - 1) {
+                this.currentQuestion++;
+                this.updateDisplay();
+            }
+        }
+        
+        previousQuestion() {
+            if (this.currentQuestion > 0) {
+                this.currentQuestion--;
+                this.updateDisplay();
+            }
+        }
+        
+        goToQuestion(index) {
+            if (index >= 0 && index < this.totalQuestions) {
+                this.currentQuestion = index;
+                this.updateDisplay();
+            }
+        }
+
+        updateDisplay() {
+            this.questionSlides.forEach(slide => slide.classList.add('hidden'));
+
+            const currentSlide = document.querySelector(`[data-question-index="${this.currentQuestion}"]`);
+            if (currentSlide) {
+                currentSlide.classList.remove('hidden');
+            }
+
+            this.prevBtn.disabled = this.currentQuestion === 0;
+            this.nextBtn.disabled = this.currentQuestion === this.totalQuestions - 1;
+
+            this.navButtons.forEach((btn, index) => {
+                btn.classList.remove('bg-blue-500', 'text-white', 'bg-green-100', 'border-2', 'border-green-500', 'text-green-800');
+
+                if (index === this.currentQuestion) {
+                    btn.classList.add('bg-blue-500', 'text-white');
+                } else if (this.isQuestionAnswered(index)) {
+                    btn.classList.add('bg-green-100', 'border-2', 'border-green-500', 'text-green-800');
+                } else {
+                    btn.classList.add('bg-gray-100', 'text-gray-600', 'hover:bg-gray-200');
+                }
+            });
+
+            this.updateProgress();
+        }
+
+        isQuestionAnswered(questionIndex) {
+            const slide = document.querySelector(`[data-question-index="${questionIndex}"]`);
+            if (!slide) return false;
+
+            const inputs = slide.querySelectorAll('input, textarea, select');
+            return Array.from(inputs).some(input => {
+                if (input.type === 'radio') {
+                    return input.checked;
+                } else {
+                    return input.value.trim() !== '';
+                }
+            });
+        }
+
+        updateProgress() {
+            const answeredQuestions = Array.from({length: this.totalQuestions}, (_, i) => i)
+                .filter(i => this.isQuestionAnswered(i)).length;
+
+            const progressPercentage = (answeredQuestions / this.totalQuestions) * 100;
+            this.progressBar.style.width = `${progressPercentage}%`;
+            this.progressText.textContent = `${answeredQuestions} of ${this.totalQuestions} answered`;
+            this.answeredCount.textContent = answeredQuestions;
+        }
+
+        handleAnswerChange(input) {
+            this.updateProgress();
+            clearTimeout(this.autoSaveTimeout);
+            this.autoSaveTimeout = setTimeout(() => {
+                this.autoSave();
+            }, 2000);
+            this.updateDisplay();
+        }
+
+        autoSave() {
+            console.log('Auto-saving progress...');
+        }
+
+        saveProgress() {
+            console.log('Saving progress manually...');
+        }
+
+        autoSubmit() {
+            if (this.isSubmitted) return;
+            
+            alert('Time is up! Your exam will be submitted automatically.');
+            this.isSubmitted = true;
+            document.getElementById('examForm').submit();
+        }
+
+        loadSavedAnswers() {
+            setTimeout(() => {
+                this.updateProgress();
+                this.updateDisplay();
+            }, 100);
+        }
+    }
+
+    // Initialize the exam navigator
+    const examNavigator = new ExamNavigator();
+    
+    // Camera toggle functionality
+    const toggleButton = document.getElementById('proctoring-toggle');
+    const container = document.getElementById('proctoring-container');
+    
+    if (toggleButton && container) {
+        toggleButton.addEventListener('click', function() {
+            container.classList.toggle('minimized');
+            
+            // Update toggle button icon
+            if (container.classList.contains('minimized')) {
+                toggleButton.innerHTML = '⌃';
+                toggleButton.title = 'Expand camera view';
+            } else {
+                toggleButton.innerHTML = '⌄';
+                toggleButton.title = 'Minimize camera view';
+            }
+        });
+    }
+    
+    console.log('Python person detection and exam system initialized');
+});
+    
+    // Exam Navigation System (Enhanced with Proctoring)
+    class ExamNavigator {
+        constructor() {
+            this.currentQuestion = 0;
+            this.totalQuestions = parseInt('{{ questions|length }}');
+            this.answers = {};
+            this.timeRemaining = parseInt('{{ duration|default:60 }}') * 60; // Convert minutes to seconds
+            this.proctoringEnabled = true;
+
+            this.initializeElements();
+            this.initializeEventListeners();
+            this.initializeTimer();
+            this.updateDisplay();
+            this.loadSavedAnswers();
+        }
+        
+        // Check if exam can proceed based on proctoring status
+        canProceedWithExam() {
+            // Always return true - no restrictions
+            return true;
+        }
+
+        initializeElements() {
+            this.timerElement = document.getElementById('timer');
+            this.prevBtn = document.getElementById('prevBtn');
+            this.nextBtn = document.getElementById('nextBtn');
+            this.saveBtn = document.getElementById('saveBtn');
+            this.submitBtn = document.getElementById('submitBtn');
+            this.progressBar = document.getElementById('progressBar');
+            this.progressText = document.getElementById('progressText');
+            this.answeredCount = document.getElementById('answeredCount');
+            this.autoSaveStatus = document.getElementById('autoSaveStatus');
+            this.questionSlides = document.querySelectorAll('.question-slide');
+            this.navButtons = document.querySelectorAll('.question-nav-btn');
+        }
+
+        initializeEventListeners() {
+            // Navigation buttons
+            this.prevBtn.addEventListener('click', () => this.previousQuestion());
+            this.nextBtn.addEventListener('click', () => this.nextQuestion());
+            this.saveBtn.addEventListener('click', () => this.saveProgress());
+            this.submitBtn.addEventListener('click', (e) => {
+                // Let the form handle the submission naturally
+                const answeredQuestions = Array.from({length: this.totalQuestions}, (_, i) => i)
+                    .filter(i => this.isQuestionAnswered(i)).length;
+
+                if (answeredQuestions < this.totalQuestions) {
+                    const unanswered = this.totalQuestions - answeredQuestions;
+                    if (!confirm(`You have ${unanswered} unanswered question(s). Are you sure you want to submit the exam?`)) {
+                        e.preventDefault();
+                        return false;
+                    }
+                }
+
+                if (!confirm('Are you sure you want to submit your exam? This action cannot be undone.')) {
+                    e.preventDefault();
+                    return false;
+                }
+                
+                // Allow form to submit normally - the form submit event handler will handle the rest
+                return true;
+            });
+
+            // Question navigation buttons
+            this.navButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const index = parseInt(btn.dataset.questionIndex);
+                    this.goToQuestion(index);
+                });
+            });
+
+            // Auto-save on input change
+            document.addEventListener('input', (e) => {
+                if (e.target.name && e.target.name.startsWith('question_')) {
+                    this.handleAnswerChange(e.target);
+                }
+            });
+
+            // Auto-save on radio button change
+            document.addEventListener('change', (e) => {
+                if (e.target.name && e.target.name.startsWith('question_')) {
+                    this.handleAnswerChange(e.target);
+                }
+            });
+
+            // Handle form submission
+            document.getElementById('examForm').addEventListener('submit', (e) => {
+                // Allow normal form submission with CSRF token
+                if (!this.isSubmitted) {
+                    // Mark as submitted to prevent double submission
+                    this.isSubmitted = true;
+                    clearInterval(this.timerInterval);
+                    
+                    // Stop camera proctoring
+                    if (cameraProctoring) {
+                        cameraProctoring.stopCamera();
+                    }
+                    
+                    // Show loading state
+                    const submitBtn = document.getElementById('submitBtn');
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-2 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Submitting...
+                    `;
+                    
+                    // Allow the form to submit normally (don't prevent default)
+                    return true;
+                } else {
+                    // Prevent double submission
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
+            // Prevent accidental page refresh
+            window.addEventListener('beforeunload', (e) => {
+                if (!this.isSubmitted) {
+                    e.preventDefault();
+                    e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+                }
+            });
+
+            // Keyboard navigation
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey) {
+                    switch(e.key) {
+                        case 'ArrowLeft':
+                            e.preventDefault();
+                            this.previousQuestion();
+                            break;
+                        case 'ArrowRight':
+                            e.preventDefault();
+                            this.nextQuestion();
+                            break;
+                        case 's':
+                            e.preventDefault();
+                            this.saveProgress();
+                            break;
+                    }
+                }
+            });
+        }
+
+        initializeTimer() {
+            this.updateTimer();
+            this.timerInterval = setInterval(() => this.updateTimer(), 1000);
+        }
+
+        updateTimer() {
+            const minutes = Math.floor(this.timeRemaining / 60);
+            const seconds = this.timeRemaining % 60;
+            this.timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            // Change color based on remaining time
+            const timerContainer = this.timerElement.parentElement;
+            if (this.timeRemaining <= 300) { // 5 minutes
+                timerContainer.className = 'text-lg font-semibold bg-red-100 text-red-800 py-1 px-3 rounded animate-pulse';
+            } else if (this.timeRemaining <= 600) { // 10 minutes
+                timerContainer.className = 'text-lg font-semibold bg-yellow-100 text-yellow-800 py-1 px-3 rounded';
+            }
+
+            if (this.timeRemaining > 0) {
+                this.timeRemaining--;
+            } else {
+                // Auto-submit when time is up
+                this.autoSubmit();
+            }
+        }
+
+        // Override navigation methods - no proctoring restrictions
+        nextQuestion() {
+            if (this.currentQuestion < this.totalQuestions - 1) {
+                this.currentQuestion++;
+                this.updateDisplay();
+            }
+        }
+        
+        previousQuestion() {
+            if (this.currentQuestion > 0) {
+                this.currentQuestion--;
+                this.updateDisplay();
+            }
+        }
+        
+        goToQuestion(index) {
+            if (index >= 0 && index < this.totalQuestions) {
+                this.currentQuestion = index;
+                this.updateDisplay();
+            }
+        }
+
+        updateDisplay() {
+            // Hide all question slides
+            this.questionSlides.forEach(slide => slide.classList.add('hidden'));
+
+            // Show current question slide
+            const currentSlide = document.querySelector(`[data-question-index="${this.currentQuestion}"]`);
+            if (currentSlide) {
+                currentSlide.classList.remove('hidden');
+            }
+
+            // Update navigation buttons
+            this.prevBtn.disabled = this.currentQuestion === 0;
+            this.nextBtn.disabled = this.currentQuestion === this.totalQuestions - 1;
+
+            // Update question navigation buttons
+            this.navButtons.forEach((btn, index) => {
+                btn.classList.remove('bg-blue-500', 'text-white', 'bg-green-100', 'border-2', 'border-green-500', 'text-green-800');
+
+                if (index === this.currentQuestion) {
+                    // Current question
+                    btn.classList.add('bg-blue-500', 'text-white');
+                } else if (this.isQuestionAnswered(index)) {
+                    // Answered question
+                    btn.classList.add('bg-green-100', 'border-2', 'border-green-500', 'text-green-800');
+                } else {
+                    // Unanswered question
+                    btn.classList.add('bg-gray-100', 'text-gray-600', 'hover:bg-gray-200');
+                }
+            });
+
+            // Update progress
+            this.updateProgress();
+
+            // Focus on the current question's first input
+            setTimeout(() => {
+                const currentSlide = document.querySelector(`[data-question-index="${this.currentQuestion}"]`);
+                const firstInput = currentSlide?.querySelector('input, textarea, select');
+                if (firstInput) {
+                    firstInput.focus();
+                }
+            }, 100);
+        }
+
+        isQuestionAnswered(questionIndex) {
+            const slide = document.querySelector(`[data-question-index="${questionIndex}"]`);
+            if (!slide) return false;
+
+            const inputs = slide.querySelectorAll('input, textarea, select');
+            return Array.from(inputs).some(input => {
+                if (input.type === 'radio') {
+                    return input.checked;
+                } else {
+                    return input.value.trim() !== '';
+                }
+            });
+        }
+
+        updateProgress() {
+            const answeredQuestions = Array.from({length: this.totalQuestions}, (_, i) => i)
+                .filter(i => this.isQuestionAnswered(i)).length;
+
+            const progressPercentage = (answeredQuestions / this.totalQuestions) * 100;
+            this.progressBar.style.width = `${progressPercentage}%`;
+            this.progressText.textContent = `${answeredQuestions} of ${this.totalQuestions} answered`;
+            this.answeredCount.textContent = answeredQuestions;
+        }
+
+        handleAnswerChange(input) {
+            // Update progress immediately
+            this.updateProgress();
+
+            // Auto-save after a short delay
+            clearTimeout(this.autoSaveTimeout);
+            this.autoSaveTimeout = setTimeout(() => {
+                this.autoSave();
+            }, 2000);
+
+            // Update navigation button appearance
+            this.updateDisplay();
+        }
+
+        autoSave() {
+            this.showAutoSaveStatus('Saving...', 'text-blue-600');
+
+            // Simulate auto-save (in a real implementation, this would send data to server)
+            setTimeout(() => {
+                this.showAutoSaveStatus('Saved', 'text-green-600');
+                setTimeout(() => {
+                    this.showAutoSaveStatus('Auto-save enabled', 'text-gray-500');
+                }, 2000);
+            }, 500);
+        }
+
+        showAutoSaveStatus(message, className) {
+            this.autoSaveStatus.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                ${message}
+            `;
+            this.autoSaveStatus.className = `flex items-center justify-center text-sm ${className}`;
+        }
+
+        saveProgress() {
+            this.saveBtn.disabled = true;
+            this.saveBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-2 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Saving...
+            `;
+
+            // Simulate save (in real implementation, send AJAX request)
+            setTimeout(() => {
+                this.saveBtn.disabled = false;
+                this.saveBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                    Save Progress
+                `;
+
+                // Show success message
+                this.showAutoSaveStatus('Progress saved!', 'text-green-600');
+                setTimeout(() => {
+                    this.showAutoSaveStatus('Auto-save enabled', 'text-gray-500');
+                }, 3000);
+            }, 1000);
+        }
+
+        autoSubmit() {
+            if (this.isSubmitted) return;
+            
+            alert('Time is up! Your exam will be submitted automatically.');
+            this.isSubmitted = true;
+            
+            // Stop camera proctoring
+            if (cameraProctoring) {
+                cameraProctoring.stopCamera();
+            }
+            
+            // Submit the form normally to preserve CSRF token
+            document.getElementById('examForm').submit();
+        }
+
+        loadSavedAnswers() {
+            // In a real implementation, this would load previously saved answers from the server
+            // For now, we'll just update the display to reflect any pre-filled values
+            setTimeout(() => {
+                this.updateProgress();
+                this.updateDisplay();
+            }, 100);
+        }
+    }
+
+    // Initialize the exam navigator
+    examNavigator = new ExamNavigator();
+
+    // Update exam container based on proctoring status - DISABLED
+    // No longer restrict exam access based on proctoring
+    /*
+    setInterval(() => {
+        const examContainer = document.getElementById('examContainer');
+        const examStatus = document.getElementById('exam-status');
+        
+        if (cameraProctoring && examContainer) {
+            if (cameraProctoring.isProctoringPassed()) {
+                examContainer.classList.remove('exam-disabled');
+                if (examStatus) examStatus.textContent = 'Verified';
+            } else {
+                examContainer.classList.add('exam-disabled');
+                if (examStatus) examStatus.textContent = 'Verifying';
+            }
+        }
+    }, 1000);
+    */
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', (e) => {
+        if (cameraProctoring) {
+            cameraProctoring.stopCamera();
+        }
+        
+        if (examNavigator && !examNavigator.isSubmitted) {
+            e.preventDefault();
+            e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+        }
+    });
+</script>
+{% endblock %}

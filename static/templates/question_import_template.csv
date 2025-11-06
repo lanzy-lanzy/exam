@@ -1,0 +1,6 @@
+question,type,topic,bloom_level,difficulty,points,choice_a,choice_b,choice_c,choice_d,correct_answer,tags
+"What is 2 + 2?",mcq,Mathematics,Remember,1,1.0,"3","4","5","6",B,"arithmetic,basic"
+"Paris is the capital of France",tf,Geography,Remember,1,1.0,"","","","","","geography,capitals"
+"Explain the process of photosynthesis",sa,Biology,Understand,3,2.0,"","","","","","biology,plants"
+"Calculate the area of a circle with radius 5cm",la,Mathematics,Apply,4,3.0,"","","","","","geometry,calculation"
+"Which programming language is known for its simplicity?",mcq,Computer Science,Remember,2,1.0,"Java","Python","C++","JavaScript",B,"programming,languages"

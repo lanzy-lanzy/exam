@@ -1,0 +1,193 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Analytics Dashboard - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Analytics Dashboard</h1>
+        <a href="{% url 'exams:generate_report' %}" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Generate Report
+        </a>
+    </div>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <!-- Stats Overview -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="stats-card">
+            <div class="stats-card-icon bg-blue-100 text-blue-600">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ total_exams }}</div>
+            <div class="stats-card-label">Total Exams</div>
+        </div>
+        
+        <div class="stats-card">
+            <div class="stats-card-icon bg-green-100 text-green-600">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ total_tokens }}</div>
+            <div class="stats-card-label">Tokens Generated</div>
+        </div>
+        
+        <div class="stats-card">
+            <div class="stats-card-icon bg-purple-100 text-purple-600">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ total_submissions }}</div>
+            <div class="stats-card-label">Submissions</div>
+        </div>
+        
+        <div class="stats-card">
+            <div class="stats-card-icon bg-yellow-100 text-yellow-600">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ avg_score }}%</div>
+            <div class="stats-card-label">Average Score</div>
+        </div>
+    </div>
+    
+    <!-- Exam Performance -->
+    <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 text-gray-800">Exam Performance</h2>
+        {% if exam_performance %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-300">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="py-2 px-4 border-b text-left">Exam</th>
+                            <th class="py-2 px-4 border-b text-left">Average Score</th>
+                            <th class="py-2 px-4 border-b text-left">Submissions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for performance in exam_performance %}
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="py-2 px-4">{{ performance.exam.title }}</td>
+                            <td class="py-2 px-4">
+                                <div class="flex items-center">
+                                    <span class="mr-2">{{ performance.avg_score }}%</span>
+                                    <div class="w-24 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-blue-600 h-2 rounded-full" style="width: {{ performance.avg_score }}%"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-2 px-4">{{ performance.submission_count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-8 bg-gray-50 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <h3 class="text-lg font-medium text-gray-900 mb-1">No exam performance data</h3>
+                <p class="text-gray-500">Generate exams and collect submissions to see performance analytics.</p>
+            </div>
+        {% endif %}
+    </div>
+    
+    <!-- Student Performance -->
+    <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 text-gray-800">Top Performing Students</h2>
+        {% if student_performance %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-300">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="py-2 px-4 border-b text-left">Student</th>
+                            <th class="py-2 px-4 border-b text-left">Average Score</th>
+                            <th class="py-2 px-4 border-b text-left">Exams Taken</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in student_performance %}
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="py-2 px-4">
+                                {{ student.student__first_name }} {{ student.student__last_name }}
+                                {% if not student.student__first_name and not student.student__last_name %}
+                                    {{ student.student__username }}
+                                {% endif %}
+                            </td>
+                            <td class="py-2 px-4">{{ student.avg_score|floatformat:2 }}%</td>
+                            <td class="py-2 px-4">{{ student.exam_count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-8 bg-gray-50 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <h3 class="text-lg font-medium text-gray-900 mb-1">No student performance data</h3>
+                <p class="text-gray-500">Students need to complete exams to generate performance analytics.</p>
+            </div>
+        {% endif %}
+    </div>
+    
+    <!-- Recent Submissions -->
+    <div>
+        <h2 class="text-xl font-bold mb-4 text-gray-800">Recent Submissions</h2>
+        {% if recent_submissions %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-300">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="py-2 px-4 border-b text-left">Exam</th>
+                            <th class="py-2 px-4 border-b text-left">Student</th>
+                            <th class="py-2 px-4 border-b text-left">Submitted At</th>
+                            <th class="py-2 px-4 border-b text-left">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for submission in recent_submissions %}
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="py-2 px-4">{{ submission.exam.title }}</td>
+                            <td class="py-2 px-4">{{ submission.student.get_full_name|default:submission.student.username }}</td>
+                            <td class="py-2 px-4">{{ submission.completed_at|date:"M d, Y H:i" }}</td>
+                            <td class="py-2 px-4">
+                                {% if submission.score %}
+                                    <span class="font-medium">{{ submission.score|floatformat:2 }}%</span>
+                                {% else %}
+                                    <span class="text-gray-500">Not graded</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-8 bg-gray-50 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+                <h3 class="text-lg font-medium text-gray-900 mb-1">No recent submissions</h3>
+                <p class="text-gray-500">Students need to submit exams to appear in this list.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

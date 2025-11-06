@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Login - EXAMTOS{% endblock %}
+
+{% block content %}
+<style>
+    :root {
+        --primary-dark: #1B1A17;
+        --accent-orange: #F0A500;
+        --accent-red: #E45826;
+        --light-beige: #E6D5B8;
+    }
+    .btn-primary {
+        background-color: var(--accent-orange);
+        color: var(--primary-dark);
+        font-weight: bold;
+        transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+        background-color: var(--accent-red);
+        color: white;
+    }
+    .form-input:focus {
+        border-color: var(--accent-orange);
+        box-shadow: 0 0 0 3px rgba(240, 165, 0, 0.2);
+    }
+    .remember-checkbox:checked {
+        background-color: var(--accent-orange);
+        border-color: var(--accent-orange);
+    }
+    .logo-bg {
+        background-color: var(--accent-orange);
+    }
+    .logo-text {
+        color: var(--primary-dark);
+    }
+</style>
+
+<div class="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-light-beige">
+    <div class="max-w-md w-full space-y-8">
+        <div class="bg-white rounded-2xl shadow-xl p-8 border-t-4 border-accent-orange">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <div class="mx-auto h-16 w-16 rounded-full logo-bg flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 logo-text" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                </div>
+                <h2 class="mt-4 text-3xl font-extrabold text-primary-dark">Sign in to your account</h2>
+                <p class="mt-2 text-sm text-gray-600">Enter your credentials to access EXAMTOS</p>
+            </div>
+
+            <!-- Messages -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <!-- Login Form -->
+            <form class="mt-8 space-y-6" method="post">
+                {% csrf_token %}
+                <div class="rounded-md shadow-sm space-y-4">
+                    <div>
+                        <label for="{{ form.username.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                        <input type="text" name="{{ form.username.name }}" id="{{ form.username.id_for_label }}" class="form-input appearance-none relative block w-full px-4 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-accent-orange focus:z-10 sm:text-sm transition duration-300" placeholder="Enter your username or email">
+                        <div class="mt-1 text-sm text-gray-500">Enter your username or email address</div>
+                    </div>
+                    <div>
+                        <label for="{{ form.password.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" name="{{ form.password.name }}" id="{{ form.password.id_for_label }}" class="form-input appearance-none relative block w-full px-4 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-accent-orange focus:z-10 sm:text-sm transition duration-300" placeholder="Enter your password">
+                        <div class="mt-1 text-sm text-gray-500">Enter your password</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <input id="remember-me" name="remember-me" type="checkbox" class="remember-checkbox h-4 w-4 text-accent-orange focus:ring-accent-orange border-gray-300 rounded">
+                        <label for="remember-me" class="ml-2 block text-sm text-gray-900">Remember me</label>
+                    </div>
+
+                    <div class="text-sm">
+                        <a href="#" class="font-medium text-accent-orange hover:text-accent-red">Forgot your password?</a>
+                    </div>
+                </div>
+
+                <div>
+                    <button type="submit" class="btn-primary group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg transition duration-300 shadow-md hover:shadow-lg">
+                        <span class="absolute left-0 inset-y-0 flex items-center pl-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary-dark group-hover:text-white" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                            </svg>
+                        </span>
+                        Sign in
+                    </button>
+                </div>
+            </form>
+
+            <!-- Footer -->
+            <div class="mt-6 text-center">
+                <p class="text-sm text-gray-600">
+                    Don't have an account? 
+                    <a href="{% url 'accounts:register' %}" class="font-medium text-accent-orange hover:text-accent-red">Register as a student</a>
+                </p>
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <p class="text-xs text-gray-500">
+                        © 2025 EXAMTOS - Online Exam Management System. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

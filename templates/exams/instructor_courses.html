@@ -1,0 +1,112 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}My Courses - EXAMTOS{% endblock %}
+
+{% block instructor_content %}
+<div class="min-h-screen bg-gray-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">My Courses</h1>
+            <p class="mt-2 text-gray-600">Manage your courses and student enrollments</p>
+        </div>
+
+        <!-- Messages -->
+        {% if messages %}
+        <div class="mb-6">
+            {% for message in messages %}
+            <div class="p-4 rounded-lg {% if message.tags == 'success' %}bg-green-50 text-green-800{% elif message.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-blue-50 text-blue-800{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Create Course Form -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4">Create New Course</h2>
+            <form method="post" action="{% url 'exams:create_course' %}" class="flex gap-4">
+                {% csrf_token %}
+                <input type="text" name="title" placeholder="Course Title" required
+                       class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <button type="submit" class="btn-primary px-6 py-2 rounded-lg">
+                    Create Course
+                </button>
+            </form>
+        </div>
+
+        <!-- Courses List -->
+        <div class="space-y-6">
+            {% for course in courses %}
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-2xl font-bold text-gray-900">{{ course.title }}</h3>
+                        <p class="text-gray-600 mt-1">
+                            {{ course.total_count }} student(s) enrolled
+                            {% if course.pending_count > 0 %}
+                            <span class="ml-2 px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm">
+                                {{ course.pending_count }} pending
+                            </span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Class Code Section -->
+                <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                    {% if course.class_code %}
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-600">Class Code:</p>
+                            <p class="text-2xl font-mono font-bold text-blue-600">{{ course.class_code }}</p>
+                            {% if course.class_code_expires %}
+                            <p class="text-sm text-red-600 mt-1">Expires: {{ course.class_code_expires|date:"M d, Y H:i" }}</p>
+                            {% else %}
+                            <p class="text-sm text-green-600 mt-1">No expiration</p>
+                            {% endif %}
+                        </div>
+                        <form method="post" action="{% url 'exams:generate_class_code' course.id %}" class="flex gap-2">
+                            {% csrf_token %}
+                            <input type="number" name="ttl_minutes" placeholder="TTL (minutes)" min="0"
+                                   class="w-32 px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
+                                Regenerate
+                            </button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <form method="post" action="{% url 'exams:generate_class_code' course.id %}" class="flex gap-2 items-end">
+                        {% csrf_token %}
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">TTL (minutes, 0 = no expiry)</label>
+                            <input type="number" name="ttl_minutes" value="0" min="0"
+                                   class="w-32 px-3 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            Generate Class Code
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+
+                <!-- Actions -->
+                <div class="flex gap-4">
+                    <a href="{% url 'exams:view_pending_enrollments' course.id %}"
+                       class="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-700">
+                        Manage Enrollments
+                        {% if course.pending_count > 0 %}
+                        <span class="ml-2 px-2 py-1 bg-yellow-500 rounded-full text-xs">{{ course.pending_count }}</span>
+                        {% endif %}
+                    </a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="bg-white rounded-lg shadow-md p-8 text-center">
+                <p class="text-gray-600">No courses yet. Create your first course above.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock instructor_content %}

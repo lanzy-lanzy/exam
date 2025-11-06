@@ -1,0 +1,324 @@
+{% extends 'accounts/instructor_base.html' %}
+{% load static %}
+
+{% block title %}Import Templates - EXAMTOS{% endblock instructor_content %}
+
+{% block instructor_content %}
+<div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Import Templates & Guidelines</h1>
+            <p class="text-gray-600 mt-2">Download templates and learn how to format your question files</p>
+        </div>
+        <div class="flex space-x-3">
+            <a href="{% url 'testbank:import_questions' %}" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                Import Questions
+            </a>
+            <a href="{% url 'testbank:question_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors">
+                View Questions
+            </a>
+        </div>
+    </div>
+
+    <!-- Template Downloads -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+        <!-- Excel Template -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex items-center mb-4">
+                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+                    <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">Excel Template</h3>
+                    <p class="text-gray-600">Structured format for bulk import</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-600 mb-4">
+                Best for importing many questions at once with consistent formatting. Includes all question types and metadata.
+            </p>
+            <button class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors" onclick="downloadTemplate('excel')">
+                Download Excel Template (.xlsx)
+            </button>
+        </div>
+
+        <!-- CSV Template -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex items-center mb-4">
+                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+                    <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">CSV Template</h3>
+                    <p class="text-gray-600">Simple comma-separated format</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-600 mb-4">
+                Simple format that works with any spreadsheet application. Easy to edit and compatible everywhere.
+            </p>
+            <button class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors" onclick="downloadTemplate('csv')">
+                Download CSV Template (.csv)
+            </button>
+        </div>
+    </div>
+
+    <!-- Additional Templates -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+        <!-- Word Template -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex items-center mb-4">
+                <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
+                    <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">Word Template</h3>
+                    <p class="text-gray-600">Formatted text document</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-600 mb-4">
+                Perfect for creating questions in a familiar document format. Includes formatting examples and guidelines.
+            </p>
+            <button class="w-full bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition-colors" onclick="downloadTemplate('word')">
+                Download Word Template (.txt)
+            </button>
+        </div>
+
+        <!-- PDF Template Info -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex items-center mb-4">
+                <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center mr-4">
+                    <svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">PDF Format</h3>
+                    <p class="text-gray-600">Convert any document to PDF</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-600 mb-4">
+                Use any of the above templates and save/export as PDF. Follow the same formatting guidelines for best results.
+            </p>
+            <div class="w-full bg-gray-100 text-gray-500 px-4 py-2 rounded-lg font-medium text-center">
+                Use Word/CSV template
+            </div>
+        </div>
+    </div>
+
+    <!-- Format Guidelines -->
+    <div class="space-y-8">
+        <!-- Excel/CSV Format -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold text-gray-900 mb-4">📊 Excel/CSV Format Guidelines</h2>
+            
+            <div class="mb-6">
+                <h3 class="text-lg font-medium text-gray-900 mb-2">Required Columns</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full table-auto border border-gray-200 rounded-lg">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Column</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Example</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">question</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">The question text (required)</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">What is 2 + 2?</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">type</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Question type: mcq, tf, sa, la</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">mcq</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">topic</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Subject topic (optional)</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Mathematics</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">bloom_level</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Bloom's taxonomy level (optional)</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Remember</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">difficulty</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Difficulty level 1-5 (optional)</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">3</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">points</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Point value (optional)</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">1.0</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <h3 class="text-lg font-medium text-gray-900 mb-2">Multiple Choice Columns</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full table-auto border border-gray-200 rounded-lg">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Column</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Example</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">choice_a, choice_b, choice_c, choice_d</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Text for each choice option</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">3, 4, 5, 6</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2 text-sm font-medium text-gray-900">correct_answer</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">Letter of correct choice (A, B, C, D)</td>
+                                <td class="px-4 py-2 text-sm text-gray-600">B</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Word/PDF Format -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold text-gray-900 mb-4">📄 Word/PDF Format Guidelines</h2>
+            
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Question Numbering</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-700 mb-2">Format questions with clear numbering:</p>
+                        <pre class="text-sm text-gray-800">1. What is the capital of France?
+2. Calculate the area of a circle with radius 5.
+3. Explain the concept of photosynthesis.</pre>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Multiple Choice Format</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-700 mb-2">Use A., B., C., D. for choices and mark correct answers:</p>
+                        <pre class="text-sm text-gray-800">1. What is 2 + 2?
+A. 3
+B. 4 ✓
+C. 5
+D. 6
+
+2. Which is the largest planet?
+A. Earth
+B. Mars
+C. Jupiter *
+D. Saturn</pre>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">True/False Format</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-700 mb-2">Include "True" or "False" in the question:</p>
+                        <pre class="text-sm text-gray-800">3. True or False: The sun is a star.
+4. Paris is the capital of Italy. (True/False)</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tips and Best Practices -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold text-gray-900 mb-4">💡 Tips and Best Practices</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Do's</h3>
+                    <ul class="space-y-2 text-sm text-gray-700">
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            Use clear, concise question text
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            Keep file size under 10MB
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            Mark correct answers clearly
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            Use consistent formatting
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            Test with small files first
+                        </li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Don'ts</h3>
+                    <ul class="space-y-2 text-sm text-gray-700">
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-red-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                            </svg>
+                            Use inconsistent numbering
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-red-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                            </svg>
+                            Mix different formats in one file
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-red-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                            </svg>
+                            Leave empty questions
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-red-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                            </svg>
+                            Upload unsupported file types
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="w-4 h-4 text-red-500 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                            </svg>
+                            Forget to specify correct answers
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function downloadTemplate(templateType) {
+    window.location.href = `{% url 'testbank:download_template' 'TEMPLATE_TYPE' %}`.replace('TEMPLATE_TYPE', templateType);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,414 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Generate Exam Tokens - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">Generate Exam Tokens</h1>
+            <p class="text-gray-600 mt-1">Create access tokens for students to take your exams</p>
+        </div>
+        <div class="text-right">
+            <div class="text-sm text-gray-500">Total Students</div>
+            <div class="text-2xl font-bold text-blue-600">{{ total_students|default:0 }}</div>
+        </div>
+    </div>
+
+    <!-- Quick Tips -->
+    <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div class="ml-3">
+                <p class="text-sm text-blue-700">
+                    <strong>Quick Tips:</strong> Use the search box to find specific students.
+                    Use bulk selection buttons to quickly select multiple students.
+                    Press <kbd class="px-1 py-0.5 bg-blue-100 rounded text-xs">Ctrl+A</kbd> to select all students.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <form method="post" action="{% url 'exams:generate_exam_tokens' %}">
+        {% csrf_token %}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+                <div class="mb-4">
+                    <label for="exam_id" class="block text-gray-700 font-medium mb-2">Select Exam</label>
+                    <select id="exam_id" name="exam_id" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Choose an exam</option>
+                        {% for exam in exams %}
+                            <option value="{{ exam.id }}"
+                                    data-exam-title="{{ exam.title }}"
+                                    data-exam-created="{{ exam.created_at|date:'M d, Y' }}"
+                                    {% if selected_exam_id and selected_exam_id == exam.id|stringformat:"s" %}selected{% endif %}>
+                                {{ exam.title }} ({{ exam.created_at|date:"M d, Y" }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Existing Tokens Info (will be populated via JavaScript) -->
+                <div id="existing-tokens-info" class="mb-4 hidden">
+                    <div class="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                        <div class="flex">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-400 mr-2 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                            </svg>
+                            <div class="text-sm">
+                                <p class="text-yellow-800 font-medium">Existing Tokens Found</p>
+                                <p class="text-yellow-700" id="existing-tokens-message"></p>
+                                <a href="{% url 'exams:list_exam_tokens' %}" class="text-yellow-800 underline hover:text-yellow-900 text-sm">
+                                    View all tokens
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <label for="expires_in_hours" class="block text-gray-700 font-medium mb-2">Token Expiration (hours)</label>
+                    <input type="number" id="expires_in_hours" name="expires_in_hours" min="1" max="720" value="24" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-sm text-gray-500 mt-1">Tokens will expire after this many hours</p>
+                </div>
+            </div>
+            
+            <div>
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="block text-gray-700 font-medium">Select Students</label>
+                        <span id="selected-count" class="text-sm text-gray-500">0 selected</span>
+                    </div>
+
+                    <!-- Search and Bulk Actions -->
+                    <div class="mb-3 space-y-2">
+                        <input type="text" id="student-search" placeholder="Search students by name or email..."
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="select-all-btn"
+                                    class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-sm hover:bg-blue-200 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                Select All
+                            </button>
+                            <button type="button" id="deselect-all-btn"
+                                    class="px-3 py-1 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                                Deselect All
+                            </button>
+                            <button type="button" id="select-visible-btn"
+                                    class="px-3 py-1 bg-green-100 text-green-700 rounded text-sm hover:bg-green-200 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                                Select Visible
+                            </button>
+                            <button type="button" id="invert-selection-btn"
+                                    class="px-3 py-1 bg-purple-100 text-purple-700 rounded text-sm hover:bg-purple-200 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                                </svg>
+                                Invert
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Students List -->
+                    <div class="border border-gray-300 rounded-md max-h-80 overflow-y-auto" id="students-container">
+                        <div class="p-2">
+                            {% for student in students %}
+                            <div class="student-item flex items-center p-2 hover:bg-gray-50 rounded transition-colors border border-transparent"
+                                 data-student-name="{{ student.get_full_name|default:student.username|lower }}"
+                                 data-student-email="{{ student.email|lower }}"
+                                 data-student-id="{{ student.id }}">
+                                <input type="checkbox" id="student_{{ student.id }}" name="student_ids" value="{{ student.id }}"
+                                       class="student-checkbox mr-3 h-4 w-4 text-blue-600 rounded focus:ring-blue-500 focus:ring-2">
+                                <label for="student_{{ student.id }}" class="flex-1 cursor-pointer">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <div class="font-medium text-gray-900">
+                                                {{ student.get_full_name|default:student.username }}
+                                            </div>
+                                            <div class="text-sm text-gray-500">{{ student.email }}</div>
+                                        </div>
+                                        <div class="text-xs text-gray-400">
+                                            ID: {{ student.id }}
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                            {% empty %}
+                            <div class="p-4 text-center text-gray-500">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                                </svg>
+                                <p>No students found</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- No results message (hidden by default) -->
+                        <div id="no-results" class="hidden p-4 text-center text-gray-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <p>No students match your search</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-center mt-6">
+            <div class="text-sm text-gray-600">
+                <span id="selection-summary">No students selected</span>
+            </div>
+            <button type="submit" id="generate-tokens-btn" disabled
+                    class="bg-gray-400 text-white font-medium py-2 px-4 rounded-md cursor-not-allowed transition-colors">
+                Generate Tokens
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const studentCheckboxes = document.querySelectorAll('.student-checkbox');
+    const selectAllBtn = document.getElementById('select-all-btn');
+    const deselectAllBtn = document.getElementById('deselect-all-btn');
+    const selectVisibleBtn = document.getElementById('select-visible-btn');
+    const invertSelectionBtn = document.getElementById('invert-selection-btn');
+    const studentSearch = document.getElementById('student-search');
+    const selectedCount = document.getElementById('selected-count');
+    const selectionSummary = document.getElementById('selection-summary');
+    const generateTokensBtn = document.getElementById('generate-tokens-btn');
+    const studentsContainer = document.getElementById('students-container');
+    const noResults = document.getElementById('no-results');
+    const examSelect = document.getElementById('exam_id');
+    const existingTokensInfo = document.getElementById('existing-tokens-info');
+    const existingTokensMessage = document.getElementById('existing-tokens-message');
+
+    // Update selection count and button state
+    function updateSelectionState() {
+        const checkedBoxes = document.querySelectorAll('.student-checkbox:checked');
+        const count = checkedBoxes.length;
+
+        selectedCount.textContent = `${count} selected`;
+
+        if (count === 0) {
+            selectionSummary.textContent = 'No students selected';
+            generateTokensBtn.disabled = true;
+            generateTokensBtn.className = 'bg-gray-400 text-white font-medium py-2 px-4 rounded-md cursor-not-allowed transition-colors';
+        } else {
+            selectionSummary.textContent = `${count} student${count !== 1 ? 's' : ''} selected for token generation`;
+            generateTokensBtn.disabled = false;
+            generateTokensBtn.className = 'bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-md transition-colors';
+        }
+    }
+
+    // Get visible student items
+    function getVisibleStudentItems() {
+        return Array.from(document.querySelectorAll('.student-item')).filter(item =>
+            item.style.display !== 'none'
+        );
+    }
+
+    // Search functionality
+    function filterStudents() {
+        const searchTerm = studentSearch.value.toLowerCase().trim();
+        const studentItems = document.querySelectorAll('.student-item');
+        let visibleCount = 0;
+
+        studentItems.forEach(item => {
+            const name = item.dataset.studentName || '';
+            const email = item.dataset.studentEmail || '';
+
+            if (searchTerm === '' || name.includes(searchTerm) || email.includes(searchTerm)) {
+                item.style.display = '';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+            }
+        });
+
+        // Show/hide no results message
+        if (visibleCount === 0 && searchTerm !== '') {
+            noResults.style.display = 'block';
+        } else {
+            noResults.style.display = 'none';
+        }
+
+        updateSelectionState();
+    }
+
+    // Select all students
+    selectAllBtn.addEventListener('click', function() {
+        studentCheckboxes.forEach(checkbox => {
+            checkbox.checked = true;
+        });
+        updateSelectionState();
+    });
+
+    // Deselect all students
+    deselectAllBtn.addEventListener('click', function() {
+        studentCheckboxes.forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        updateSelectionState();
+    });
+
+    // Select only visible students
+    selectVisibleBtn.addEventListener('click', function() {
+        const visibleItems = getVisibleStudentItems();
+        visibleItems.forEach(item => {
+            const checkbox = item.querySelector('.student-checkbox');
+            if (checkbox) {
+                checkbox.checked = true;
+            }
+        });
+        updateSelectionState();
+    });
+
+    // Invert selection
+    invertSelectionBtn.addEventListener('click', function() {
+        studentCheckboxes.forEach(checkbox => {
+            checkbox.checked = !checkbox.checked;
+        });
+        updateSelectionState();
+    });
+
+    // Search input handler
+    studentSearch.addEventListener('input', filterStudents);
+
+    // Individual checkbox change handler
+    studentCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', updateSelectionState);
+    });
+
+    // Form submission validation
+    document.querySelector('form').addEventListener('submit', function(e) {
+        const checkedBoxes = document.querySelectorAll('.student-checkbox:checked');
+        if (checkedBoxes.length === 0) {
+            e.preventDefault();
+            alert('Please select at least one student to generate tokens for.');
+            return false;
+        }
+
+        // Show loading state
+        generateTokensBtn.disabled = true;
+        generateTokensBtn.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Generating Tokens...
+        `;
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+A or Cmd+A to select all (when search is not focused)
+        if ((e.ctrlKey || e.metaKey) && e.key === 'a' && document.activeElement !== studentSearch) {
+            e.preventDefault();
+            selectAllBtn.click();
+        }
+
+        // Escape to clear search
+        if (e.key === 'Escape' && document.activeElement === studentSearch) {
+            studentSearch.value = '';
+            filterStudents();
+            studentSearch.blur();
+        }
+    });
+
+    // Check for existing tokens when exam is selected
+    async function checkExistingTokens(examId) {
+        if (!examId) {
+            existingTokensInfo.classList.add('hidden');
+            clearStudentTokenStatus();
+            return;
+        }
+
+        try {
+            const response = await fetch(`/exams/tokens/check/${examId}/`, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.existing_tokens && data.existing_tokens.length > 0) {
+                    existingTokensMessage.textContent = `${data.existing_tokens.length} student(s) already have tokens for this exam.`;
+                    existingTokensInfo.classList.remove('hidden');
+                    highlightStudentsWithTokens(data.existing_tokens);
+                } else {
+                    existingTokensInfo.classList.add('hidden');
+                    clearStudentTokenStatus();
+                }
+            }
+        } catch (error) {
+            console.log('Could not check existing tokens:', error);
+            existingTokensInfo.classList.add('hidden');
+        }
+    }
+
+    // Highlight students who already have tokens
+    function highlightStudentsWithTokens(existingTokens) {
+        clearStudentTokenStatus();
+
+        existingTokens.forEach(token => {
+            const studentItem = document.querySelector(`[data-student-id="${token.student_id}"]`);
+            if (studentItem) {
+                studentItem.classList.add('bg-yellow-50', 'border-yellow-200');
+
+                // Add token status indicator
+                const label = studentItem.querySelector('label');
+                if (label && !label.querySelector('.token-status')) {
+                    const statusSpan = document.createElement('span');
+                    statusSpan.className = 'token-status ml-2 px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded';
+                    statusSpan.textContent = 'Has Token';
+                    label.appendChild(statusSpan);
+                }
+            }
+        });
+    }
+
+    // Clear student token status highlighting
+    function clearStudentTokenStatus() {
+        document.querySelectorAll('.student-item').forEach(item => {
+            item.classList.remove('bg-yellow-50', 'border-yellow-200');
+            const statusSpan = item.querySelector('.token-status');
+            if (statusSpan) {
+                statusSpan.remove();
+            }
+        });
+    }
+
+    // Exam selection handler
+    examSelect.addEventListener('change', function() {
+        const examId = this.value;
+        checkExistingTokens(examId);
+    });
+
+    // Initialize
+    updateSelectionState();
+
+    // Check existing tokens if exam is pre-selected
+    if (examSelect.value) {
+        checkExistingTokens(examSelect.value);
+    }
+});
+</script>
+{% endblock %}

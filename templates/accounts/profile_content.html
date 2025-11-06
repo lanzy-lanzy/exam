@@ -1,0 +1,114 @@
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">User Profile</h1>
+        <a href="#" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            Edit Profile
+        </a>
+    </div>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-gray-50 rounded-lg p-6">
+            <h2 class="text-lg font-semibold mb-4 text-gray-800">Personal Information</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-gray-600 text-sm">Username</label>
+                    <p class="mt-1 font-medium">{{ user.username }}</p>
+                </div>
+                <div>
+                    <label class="block text-gray-600 text-sm">Full Name</label>
+                    <p class="mt-1 font-medium">{{ user.get_full_name|default:"Not provided" }}</p>
+                </div>
+                <div>
+                    <label class="block text-gray-600 text-sm">Email</label>
+                    <p class="mt-1 font-medium">{{ user.email|default:"Not provided" }}</p>
+                </div>
+                <div>
+                    <label class="block text-gray-600 text-sm">Role</label>
+                    <p class="mt-1 font-medium">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium 
+                              {% if user.role == 'student' %}bg-green-100 text-green-800
+                              {% elif user.role == 'instructor' %}bg-blue-100 text-blue-800
+                              {% elif user.role == 'admin' %}bg-purple-100 text-purple-800
+                              {% else %}bg-gray-100 text-gray-800{% endif %}">
+                            {{ user.get_role_display }}
+                        </span>
+                    </p>
+                </div>
+                <div>
+                    <label class="block text-gray-600 text-sm">Date Joined</label>
+                    <p class="mt-1 font-medium">{{ user.date_joined|date:"F d, Y" }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-gray-50 rounded-lg p-6">
+            <h2 class="text-lg font-semibold mb-4 text-gray-800">Activity Summary</h2>
+            <div class="space-y-4">
+                {% if user.role == 'student' %}
+                    <div>
+                        <label class="block text-gray-600 text-sm">Exam Attempts</label>
+                        <p class="mt-1 font-medium">{{ attempts_count|default:0 }}</p>
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 text-sm">Tokens Used</label>
+                        <p class="mt-1 font-medium">{{ tokens_used_count|default:0 }}</p>
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 text-sm">Available Tokens</label>
+                        <p class="mt-1 font-medium">{{ available_tokens_count|default:0 }}</p>
+                    </div>
+                {% else %}
+                    <div>
+                        <label class="block text-gray-600 text-sm">Exams Created</label>
+                        <p class="mt-1 font-medium">{{ exams_count|default:0 }}</p>
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 text-sm">Questions Added</label>
+                        <p class="mt-1 font-medium">{{ questions_count|default:0 }}</p>
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 text-sm">Templates Created</label>
+                        <p class="mt-1 font-medium">{{ templates_count|default:0 }}</p>
+                    </div>
+                    <div>
+                        <label class="block text-gray-600 text-sm">Tokens Generated</label>
+                        <p class="mt-1 font-medium">{{ tokens_count|default:0 }}</p>
+                    </div>
+                {% endif %}
+                <div>
+                    <label class="block text-gray-600 text-sm">Last Login</label>
+                    <p class="mt-1 font-medium">{{ user.last_login|date:"F d, Y H:i"|default:"Never" }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
+        <h2 class="text-lg font-semibold mb-4 text-blue-800">Account Security</h2>
+        <div class="flex flex-col sm:flex-row gap-4">
+            <a href="#" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                </svg>
+                Change Password
+            </a>
+            <a href="#" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                Two-Factor Authentication
+            </a>
+        </div>
+    </div>
+</div>

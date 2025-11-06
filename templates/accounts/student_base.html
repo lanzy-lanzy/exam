@@ -1,0 +1,140 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Student Dashboard - EXAMTOS{% endblock %}
+
+{% block sidebar_title %}Student Portal{% endblock %}
+
+{% block sidebar_nav %}
+<style>
+    :root {
+        --primary-dark: #1B1A17;
+        --accent-orange: #F0A500;
+        --accent-red: #E45826;
+        --light-beige: #E6D5B8;
+    }
+    .sidebar-nav-item:hover {
+        background-color: rgba(228, 88, 38, 0.2);
+        color: white;
+    }
+    .sidebar-nav-item.active {
+        background: linear-gradient(90deg, rgba(228, 88, 38, 0.3) 0%, rgba(228, 88, 38, 0.1) 100%);
+        color: white;
+        border-left: 4px solid var(--accent-red);
+    }
+    .sidebar-nav-title {
+        color: var(--accent-orange);
+        font-weight: 600;
+    }
+</style>
+
+<div class="sidebar-nav-section">
+    <div class="sidebar-nav-title px-4 py-2">Overview</div>
+    <a href="{% url 'exams:student_dashboard' %}" 
+       class="sidebar-nav-item {% if request.resolver_match.url_name == 'student_dashboard' %}active{% endif %} flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M8 5a2 2 0 012-2h4a2 2 0 012 2v6H8V5z"></path>
+        </svg>
+        <span class="sidebar-nav-text">Dashboard</span>
+    </a>
+</div>
+
+<div class="sidebar-nav-section">
+    <div class="sidebar-nav-title px-4 py-2 mt-4">Courses</div>
+    <a href="{% url 'exams:join_course' %}" 
+       class="sidebar-nav-item {% if request.resolver_match.url_name == 'join_course' %}active{% endif %} flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+        </svg>
+        <span class="sidebar-nav-text">Join Course</span>
+    </a>
+    
+    <a href="{% url 'exams:student_enrollments' %}" 
+       class="sidebar-nav-item {% if request.resolver_match.url_name == 'student_enrollments' %}active{% endif %} flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+        </svg>
+        <span class="sidebar-nav-text">My Enrollments</span>
+    </a>
+</div>
+
+<div class="sidebar-nav-section">
+    <div class="sidebar-nav-title px-4 py-2 mt-4">Exams</div>
+    <a href="{% url 'exams:student_exams' %}" 
+       class="sidebar-nav-item {% if request.resolver_match.url_name == 'student_exams' %}active{% endif %} flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+        </svg>
+        <span class="sidebar-nav-text">My Exams</span>
+    </a>
+    
+    <a href="{% url 'exams:enter_token' %}" 
+       class="sidebar-nav-item {% if request.resolver_match.url_name == 'enter_token' %}active{% endif %} flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z"></path>
+        </svg>
+        <span class="sidebar-nav-text">Enter Token</span>
+    </a>
+    
+    <a href="{% url 'exams:student_my_tokens' %}" 
+       class="sidebar-nav-item {% if request.resolver_match.url_name == 'student_my_tokens' %}active{% endif %} flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z"></path>
+        </svg>
+        <span class="sidebar-nav-text">My Tokens</span>
+    </a>
+</div>
+
+<div class="sidebar-nav-section">
+    <div class="sidebar-nav-title px-4 py-2 mt-4">Results</div>
+    <a href="{% url 'exams:student_performance' %}" class="sidebar-nav-item flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+        </svg>
+        <span class="sidebar-nav-text">Performance</span>
+    </a>
+
+    <a href="{% url 'exams:student_history' %}" class="sidebar-nav-item flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span class="sidebar-nav-text">History</span>
+    </a>
+</div>
+
+<div class="sidebar-nav-section">
+    <div class="sidebar-nav-title px-4 py-2 mt-4">Account</div>
+    <a href="{% url 'accounts:profile' %}" class="sidebar-nav-item flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+        </svg>
+        <span class="sidebar-nav-text">Profile</span>
+    </a>
+    
+    <a href="#" class="sidebar-nav-item flex items-center px-4 py-3 text-light-beige transition duration-200">
+        <svg class="sidebar-nav-icon w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+        <span class="sidebar-nav-text">Settings</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+{% block student_content %}
+<!-- Student content will be defined in child templates -->
+{% endblock %}
+{% endblock %}

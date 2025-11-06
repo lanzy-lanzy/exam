@@ -1,0 +1,98 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Edit Specification Cell - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold">Edit Specification Cell</h1>
+        <a href="{% url 'testspecs:edit_template' template.id %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Back to Template</a>
+    </div>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <div class="mb-6">
+        <h2 class="text-lg font-semibold mb-2">Template: {{ template.name }}</h2>
+        <p class="text-gray-600">{{ template.description|default:"No description provided" }}</p>
+    </div>
+    
+    <div class="mb-6 p-4 bg-gray-50 rounded border">
+        <h3 class="font-semibold mb-2">Current Cell</h3>
+        <p class="text-sm text-gray-600">
+            <strong>Topic:</strong> {{ cell.topic.name }} | 
+            <strong>Bloom Level:</strong> {{ cell.bloom_level.name }} | 
+            <strong>Questions:</strong> {{ cell.question_count }} | 
+            <strong>Points Each:</strong> {{ cell.points_per_question }}
+        </p>
+    </div>
+    
+    <form method="post" class="space-y-6">
+        {% csrf_token %}
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label for="{{ form.topic.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">Topic</label>
+                {{ form.topic }}
+                {% if form.topic.errors %}
+                    <div class="mt-1 text-sm text-red-600">
+                        {{ form.topic.errors.0 }}
+                    </div>
+                {% endif %}
+            </div>
+            
+            <div>
+                <label for="{{ form.bloom_level.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">Bloom Level</label>
+                {{ form.bloom_level }}
+                {% if form.bloom_level.errors %}
+                    <div class="mt-1 text-sm text-red-600">
+                        {{ form.bloom_level.errors.0 }}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label for="{{ form.question_count.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">Number of Questions</label>
+                {{ form.question_count }}
+                {% if form.question_count.errors %}
+                    <div class="mt-1 text-sm text-red-600">
+                        {{ form.question_count.errors.0 }}
+                    </div>
+                {% endif %}
+            </div>
+            
+            <div>
+                <label for="{{ form.points_per_question.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">Points per Question</label>
+                {{ form.points_per_question }}
+                {% if form.points_per_question.errors %}
+                    <div class="mt-1 text-sm text-red-600">
+                        {{ form.points_per_question.errors.0 }}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if form.non_field_errors %}
+            <div class="p-3 rounded bg-red-100 text-red-700">
+                {{ form.non_field_errors.0 }}
+            </div>
+        {% endif %}
+        
+        <div class="flex space-x-4">
+            <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-6 rounded">
+                Update Specification Cell
+            </button>
+            <a href="{% url 'testspecs:edit_template' template.id %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-6 rounded">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

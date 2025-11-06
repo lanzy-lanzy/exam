@@ -1,0 +1,711 @@
+{% extends 'accounts/instructor_base.html' %}
+{% load testbank_extras %}
+
+{% block title %}Question Bank - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="dashboard-card">
+    <div class="dashboard-card-body">
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl font-bold text-primary">Question Bank</h1>
+                <p class="text-gray-600 mt-1">Manage your question collection with advanced filtering and search</p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <div class="text-right">
+                    <div class="text-sm text-gray-500">Total Questions</div>
+                    <div class="text-2xl font-bold text-accent-orange">{{ total_questions|default:0 }}</div>
+                </div>
+                <a href="{% url 'testbank:import_questions' %}" class="btn-secondary flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+                    </svg>
+                    Import Questions
+                </a>
+                <a href="{% url 'testbank:create_question' %}" class="btn-primary flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Add New Question
+                </a>
+            </div>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="mb-4 p-4 rounded-lg {% if message.tags == 'success' %}bg-green-50 text-green-800 border border-green-200{% else %}bg-red-50 text-red-800 border border-red-200{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Advanced Search and Filters -->
+        <div class="mb-6 bg-light-beige rounded-lg p-4 border border-accent-orange/30">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Search Questions</label>
+                    <input type="text" id="search-questions" placeholder="Search by text, tags..."
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-transparent text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Question Type</label>
+                    <select id="filter-type" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-transparent text-sm">
+                        <option value="">All Types</option>
+                        <option value="mcq">Multiple Choice</option>
+                        <option value="tf">True/False</option>
+                        <option value="sa">Short Answer</option>
+                        <option value="la">Long Answer</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Topic</label>
+                    <select id="filter-topic" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-transparent text-sm">
+                        <option value="">All Topics</option>
+                        {% for topic in topics %}
+                            <option value="{{ topic.id }}">{{ topic.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bloom Level</label>
+                    <select id="filter-bloom" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-transparent text-sm">
+                        <option value="">All Levels</option>
+                        {% for bloom in bloom_levels %}
+                            <option value="{{ bloom.id }}">{{ bloom.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="clear-filters"
+                        class="px-3 py-1 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    Clear Filters
+                </button>
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm text-gray-600">Difficulty:</span>
+                    <button type="button" class="difficulty-filter px-2 py-1 bg-green-100 text-green-700 rounded text-xs hover:bg-green-200" data-difficulty="1">1</button>
+                    <button type="button" class="difficulty-filter px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs hover:bg-yellow-200" data-difficulty="2">2</button>
+                    <button type="button" class="difficulty-filter px-2 py-1 bg-orange-100 text-orange-700 rounded text-xs hover:bg-orange-200" data-difficulty="3">3</button>
+                    <button type="button" class="difficulty-filter px-2 py-1 bg-red-100 text-red-700 rounded text-xs hover:bg-red-200" data-difficulty="4">4</button>
+                    <button type="button" class="difficulty-filter px-2 py-1 bg-purple-100 text-purple-700 rounded text-xs hover:bg-purple-200" data-difficulty="5">5</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Summary -->
+        <div class="mb-4 flex justify-between items-center">
+            <div class="text-sm text-gray-600">
+                <span id="results-count">{{ page_obj.paginator.count }} question{{ page_obj.paginator.count|pluralize }}</span>
+                <span id="filtered-count" class="hidden"> (filtered)</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                <label class="text-sm text-gray-600">View:</label>
+                <button type="button" id="card-view" class="px-3 py-1 bg-accent-orange text-primary rounded text-sm font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                    Cards
+                </button>
+                <button type="button" id="table-view" class="px-3 py-1 bg-light-beige text-primary border border-accent-orange rounded text-sm font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0V4a1 1 0 011-1h3M3 20h18" />
+                    </svg>
+                    Table
+                </button>
+            </div>
+        </div>
+
+        <!-- Card View (Default) -->
+        <div id="questions-card-view" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {% for question in page_obj %}
+            <div class="dashboard-card hover:shadow-md transition-shadow duration-200"
+                 data-question-text="{{ question.text|lower }}"
+                 data-question-tags="{{ question.tags|lower }}"
+                 data-question-type="{{ question.question_type }}"
+                 data-topic-id="{{ question.topic.id }}"
+                 data-bloom-id="{{ question.bloom_level.id }}"
+                 data-difficulty="{{ question.difficulty }}">
+
+                <!-- Card Header -->
+                <div class="p-4 border-b border-gray-100">
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="flex items-center space-x-2">
+                            <!-- Question Type Badge -->
+                            <span class="px-2 py-1 rounded-full text-xs font-medium
+                                {% if question.question_type == 'mcq' %}bg-blue-100 text-blue-800
+                                {% elif question.question_type == 'tf' %}bg-green-100 text-green-800
+                                {% elif question.question_type == 'sa' %}bg-yellow-100 text-yellow-800
+                                {% elif question.question_type == 'la' %}bg-purple-100 text-purple-800
+                                {% endif %}">
+                                {{ question.get_question_type_display }}
+                            </span>
+
+                            <!-- Difficulty Stars -->
+                            <div class="flex items-center">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= question.difficulty %}
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                        </svg>
+                                    {% else %}
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-gray-300" viewBox="0 0 20 20" fill="currentColor">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                        </svg>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="text-right">
+                            <div class="text-sm font-medium text-gray-900">{{ question.points }} pts</div>
+                            <div class="text-xs text-gray-500">{{ question.created_at|date:"M d" }}</div>
+                        </div>
+                    </div>
+
+                    <!-- Question Text -->
+                    <p class="text-gray-800 text-sm leading-relaxed mb-3">
+                        {{ question.text|truncatewords:20 }}
+                    </p>
+
+                    <!-- Topic and Bloom Level -->
+                    <div class="flex items-center justify-between text-xs">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                                </svg>
+                                {{ question.topic.name }}
+                            </span>
+                            <span class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                                </svg>
+                                {{ question.bloom_level.name }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Actions -->
+                <div class="p-4 bg-light-beige">
+                    <div class="flex justify-between items-center">
+                        {% if question.tags %}
+                        <div class="flex flex-wrap gap-1">
+                            {% for tag in question.tags|split:"," %}
+                                <span class="px-1 py-0.5 bg-gray-200 text-gray-600 rounded text-xs">{{ tag|trim }}</span>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div></div>
+                        {% endif %}
+
+                        <div class="flex space-x-2">
+                            <a href="{% url 'testbank:question_detail' question.id %}"
+                               class="text-accent-orange hover:text-accent-red text-sm font-medium" title="View Details">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                            </a>
+                            <a href="{% url 'testbank:edit_question' question.id %}"
+                               class="text-green-500 hover:text-green-700 text-sm font-medium" title="Edit Question">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </a>
+                            <button data-question-id="{{ question.id }}" data-delete-url="{% url 'testbank:delete_question' question.id %}" class="delete-question-btn text-red-500 hover:text-red-700 text-sm font-medium" title="Delete Question">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-span-full">
+                <div class="text-center py-12">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">No questions found</h3>
+                    <p class="text-gray-500 mb-4">Get started by creating your first question</p>
+                    <a href="{% url 'testbank:create_question' %}" class="btn-primary">
+                        Create Question
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Table View (Hidden by default) -->
+        <div id="questions-table-view" class="hidden overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Question</th>
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Type</th>
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Topic</th>
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Bloom Level</th>
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Difficulty</th>
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Points</th>
+                        <th class="py-3 px-4 border-b text-left font-medium text-gray-700">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for question in page_obj %}
+                    <tr class="question-row border-b hover:bg-gray-50 transition-colors"
+                        data-question-id="{{ question.id }}"
+                        data-question-text="{{ question.text|lower }}"
+                        data-question-tags="{{ question.tags|lower }}"
+                        data-question-type="{{ question.question_type }}"
+                        data-topic-id="{{ question.topic.id }}"
+                        data-bloom-id="{{ question.bloom_level.id }}"
+                        data-difficulty="{{ question.difficulty }}">
+                        <td class="py-3 px-4">
+                            <div class="max-w-xs">
+                                <p class="text-sm text-gray-900 font-medium">{{ question.text|truncatewords:8 }}</p>
+                                {% if question.tags %}
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        {% for tag in question.tags|split:","|slice:":3" %}
+                                            <span class="px-1 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">{{ tag|trim }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium
+                                {% if question.question_type == 'mcq' %}bg-blue-100 text-blue-800
+                                {% elif question.question_type == 'tf' %}bg-green-100 text-green-800
+                                {% elif question.question_type == 'sa' %}bg-yellow-100 text-yellow-800
+                                {% elif question.question_type == 'la' %}bg-purple-100 text-purple-800
+                                {% endif %}">
+                                {{ question.get_question_type_display }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-sm">
+                                {{ question.topic.name }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-sm">
+                                {{ question.bloom_level.name }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= question.difficulty %}
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                        </svg>
+                                    {% else %}
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-gray-300" viewBox="0 0 20 20" fill="currentColor">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                        </svg>
+                                    {% endif %}
+                                {% endfor %}
+                                <span class="ml-1 text-sm text-gray-600">{{ question.difficulty }}/5</span>
+                            </div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="text-sm font-medium text-gray-900">{{ question.points }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex space-x-2">
+                                <a href="{% url 'testbank:question_detail' question.id %}"
+                                   class="text-accent-orange hover:text-accent-red text-sm" title="View Details">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                </a>
+                                <a href="{% url 'testbank:edit_question' question.id %}"
+                                   class="text-green-500 hover:text-green-700 text-sm" title="Edit Question">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </a>
+                                <button data-question-id="{{ question.id }}" data-delete-url="{% url 'testbank:delete_question' question.id %}" class="delete-question-btn text-red-500 hover:text-red-700 text-sm" title="Delete Question">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="py-12 px-4 text-center">
+                            <div class="flex flex-col items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <h3 class="text-lg font-medium text-gray-900 mb-2">No questions found</h3>
+                                <p class="text-gray-500 mb-4">Get started by creating your first question</p>
+                                <a href="{% url 'testbank:create_question' %}" class="btn-primary">
+                                    Create Question
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- No Results Message (Hidden by default) -->
+        <div id="no-results" class="hidden text-center py-12">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <h3 class="text-lg font-medium text-gray-900 mb-2">No questions match your filters</h3>
+            <p class="text-gray-500 mb-4">Try adjusting your search criteria or clearing the filters</p>
+            <button id="clear-filters-no-results" class="btn-primary">
+                Clear Filters
+            </button>
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <div class="mt-8 flex justify-center">
+            <nav class="flex space-x-2">
+                {% if page_obj.has_previous %}
+                    <a href="?page=1" class="px-3 py-2 text-sm text-gray-500 hover:text-gray-700 border border-gray-300 rounded-l-md bg-white hover:bg-gray-50">First</a>
+                    <a href="?page={{ page_obj.previous_page_number }}" class="px-3 py-2 text-sm text-gray-500 hover:text-gray-700 border-t border-b border-gray-300 bg-white hover:bg-gray-50">Previous</a>
+                {% endif %}
+
+                <span class="px-3 py-2 text-sm text-primary font-medium border border-accent-orange bg-accent-orange/20">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}" class="px-3 py-2 text-sm text-gray-500 hover:text-gray-700 border-t border-b border-gray-300 bg-white hover:bg-gray-50">Next</a>
+                    <a href="?page={{ page_obj.paginator.num_pages }}" class="px-3 py-2 text-sm text-gray-500 hover:text-gray-700 border border-gray-300 rounded-r-md bg-white hover:bg-gray-50">Last</a>
+                {% endif %}
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Elements
+    const searchInput = document.getElementById('search-questions');
+    const typeFilter = document.getElementById('filter-type');
+    const topicFilter = document.getElementById('filter-topic');
+    const bloomFilter = document.getElementById('filter-bloom');
+    const difficultyFilters = document.querySelectorAll('.difficulty-filter');
+    const clearFiltersBtn = document.getElementById('clear-filters');
+    const clearFiltersNoResultsBtn = document.getElementById('clear-filters-no-results');
+    const cardViewBtn = document.getElementById('card-view');
+    const tableViewBtn = document.getElementById('table-view');
+    const cardView = document.getElementById('questions-card-view');
+    const tableView = document.getElementById('questions-table-view');
+    const noResults = document.getElementById('no-results');
+    const resultsCount = document.getElementById('results-count');
+    const filteredCount = document.getElementById('filtered-count');
+
+    let activeFilters = {
+        search: '',
+        type: '',
+        topic: '',
+        bloom: '',
+        difficulty: []
+    };
+
+    // View switching
+    function switchToCardView() {
+        cardView.classList.remove('hidden');
+        tableView.classList.add('hidden');
+        cardViewBtn.classList.remove('bg-light-beige', 'text-primary', 'border', 'border-accent-orange');
+        cardViewBtn.classList.add('bg-accent-orange', 'text-primary');
+        tableViewBtn.classList.remove('bg-accent-orange', 'text-primary');
+        tableViewBtn.classList.add('bg-light-beige', 'text-primary', 'border', 'border-accent-orange');
+        localStorage.setItem('questionViewMode', 'card');
+    }
+
+    function switchToTableView() {
+        cardView.classList.add('hidden');
+        tableView.classList.remove('hidden');
+        tableViewBtn.classList.remove('bg-light-beige', 'text-primary', 'border', 'border-accent-orange');
+        tableViewBtn.classList.add('bg-accent-orange', 'text-primary');
+        cardViewBtn.classList.remove('bg-accent-orange', 'text-primary');
+        cardViewBtn.classList.add('bg-light-beige', 'text-primary', 'border', 'border-accent-orange');
+        localStorage.setItem('questionViewMode', 'table');
+    }
+
+    // Filter questions
+    function filterQuestions() {
+        const cards = document.querySelectorAll('.question-card');
+        const rows = document.querySelectorAll('.question-row');
+        let visibleCount = 0;
+
+        // Filter cards
+        cards.forEach(card => {
+            if (matchesFilters(card)) {
+                card.style.display = '';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        // Filter table rows
+        rows.forEach(row => {
+            if (matchesFilters(row)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        // Update results count
+        updateResultsCount(visibleCount);
+
+        // Show/hide no results message
+        if (visibleCount === 0 && hasActiveFilters()) {
+            noResults.classList.remove('hidden');
+            cardView.classList.add('hidden');
+            tableView.classList.add('hidden');
+        } else {
+            noResults.classList.add('hidden');
+            if (localStorage.getItem('questionViewMode') === 'table') {
+                tableView.classList.remove('hidden');
+            } else {
+                cardView.classList.remove('hidden');
+            }
+        }
+    }
+
+    function matchesFilters(element) {
+        const text = element.dataset.questionText || '';
+        const tags = element.dataset.questionTags || '';
+        const type = element.dataset.questionType || '';
+        const topicId = element.dataset.topicId || '';
+        const bloomId = element.dataset.bloomId || '';
+        const difficulty = parseInt(element.dataset.difficulty) || 0;
+
+        // Search filter
+        if (activeFilters.search &&
+            !text.includes(activeFilters.search.toLowerCase()) &&
+            !tags.includes(activeFilters.search.toLowerCase())) {
+            return false;
+        }
+
+        // Type filter
+        if (activeFilters.type && type !== activeFilters.type) {
+            return false;
+        }
+
+        // Topic filter
+        if (activeFilters.topic && topicId !== activeFilters.topic) {
+            return false;
+        }
+
+        // Bloom level filter
+        if (activeFilters.bloom && bloomId !== activeFilters.bloom) {
+            return false;
+        }
+
+        // Difficulty filter
+        if (activeFilters.difficulty.length > 0 && !activeFilters.difficulty.includes(difficulty)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    function hasActiveFilters() {
+        return activeFilters.search ||
+               activeFilters.type ||
+               activeFilters.topic ||
+               activeFilters.bloom ||
+               activeFilters.difficulty.length > 0;
+    }
+
+    function updateResultsCount(visibleCount) {
+        if (hasActiveFilters()) {
+            filteredCount.classList.remove('hidden');
+            filteredCount.textContent = ` (${visibleCount} shown)`;
+        } else {
+            filteredCount.classList.add('hidden');
+        }
+    }
+
+    function clearAllFilters() {
+        activeFilters = {
+            search: '',
+            type: '',
+            topic: '',
+            bloom: '',
+            difficulty: []
+        };
+
+        searchInput.value = '';
+        typeFilter.value = '';
+        topicFilter.value = '';
+        bloomFilter.value = '';
+
+        difficultyFilters.forEach(btn => {
+            btn.classList.remove('bg-blue-200', 'ring-2', 'ring-blue-500');
+        });
+
+        filterQuestions();
+    }
+
+    // Event listeners
+    searchInput.addEventListener('input', function() {
+        activeFilters.search = this.value.toLowerCase().trim();
+        filterQuestions();
+    });
+
+    typeFilter.addEventListener('change', function() {
+        activeFilters.type = this.value;
+        filterQuestions();
+    });
+
+    topicFilter.addEventListener('change', function() {
+        activeFilters.topic = this.value;
+        filterQuestions();
+    });
+
+    bloomFilter.addEventListener('change', function() {
+        activeFilters.bloom = this.value;
+        filterQuestions();
+    });
+
+    difficultyFilters.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const difficulty = parseInt(this.dataset.difficulty);
+            const index = activeFilters.difficulty.indexOf(difficulty);
+
+            if (index > -1) {
+                activeFilters.difficulty.splice(index, 1);
+                this.classList.remove('bg-blue-200', 'ring-2', 'ring-blue-500');
+            } else {
+                activeFilters.difficulty.push(difficulty);
+                this.classList.add('bg-blue-200', 'ring-2', 'ring-blue-500');
+            }
+
+            filterQuestions();
+        });
+    });
+
+    clearFiltersBtn.addEventListener('click', clearAllFilters);
+    clearFiltersNoResultsBtn.addEventListener('click', clearAllFilters);
+
+    cardViewBtn.addEventListener('click', switchToCardView);
+    tableViewBtn.addEventListener('click', switchToTableView);
+
+    // Initialize view mode
+    const savedViewMode = localStorage.getItem('questionViewMode');
+    if (savedViewMode === 'table') {
+        switchToTableView();
+    } else {
+        switchToCardView();
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+F or Cmd+F to focus search (when not already focused)
+        if ((e.ctrlKey || e.metaKey) && e.key === 'f' && document.activeElement !== searchInput) {
+            e.preventDefault();
+            searchInput.focus();
+        }
+
+        // Escape to clear search
+        if (e.key === 'Escape' && document.activeElement === searchInput) {
+            searchInput.value = '';
+            activeFilters.search = '';
+            filterQuestions();
+            searchInput.blur();
+        }
+    });
+
+    // Handle delete buttons (AJAX POST with CSRF)
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                // Does this cookie string begin with the name we want?
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    const csrftoken = getCookie('csrftoken');
+    const questionListUrl = '{% url "testbank:question_list" %}';
+
+    document.querySelectorAll('.delete-question-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const questionId = this.dataset.questionId;
+            const deleteUrl = this.dataset.deleteUrl;
+            if (!deleteUrl) return;
+
+            if (!confirm('Are you sure you want to delete this question? This action cannot be undone.')) return;
+
+            fetch(deleteUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrftoken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({})
+            }).then(resp => resp.json())
+            .then(data => {
+                if (data && data.success) {
+                    // Remove card and table row if present
+                    const card = this.closest('.dashboard-card');
+                    if (card) card.remove();
+
+                    const row = document.querySelector(`.question-row[data-question-id="${questionId}"]`);
+                    if (row) row.remove();
+
+                    // If deleting this leaves the page empty (no cards and no rows),
+                    // redirect back to the main question list to avoid an empty paginated page.
+                    const remainingCards = document.querySelectorAll('#questions-card-view .dashboard-card').length;
+                    const remainingRows = document.querySelectorAll('#questions-table-view .question-row').length;
+
+                    if (remainingCards === 0 && remainingRows === 0) {
+                        // Go back to the question list (first page)
+                        window.location.href = questionListUrl;
+                        return;
+                    }
+
+                    // Otherwise, update results count (decrement if possible)
+                    const countEl = document.getElementById('results-count');
+                    if (countEl) {
+                        const match = countEl.textContent.match(/(\d+)/);
+                        if (match) {
+                            const newCount = Math.max(0, parseInt(match[1], 10) - 1);
+                            countEl.textContent = `${newCount} question${newCount === 1 ? '' : 's'}`;
+                        }
+                    }
+
+                } else {
+                    alert((data && data.message) || 'Failed to delete question');
+                }
+            }).catch(err => {
+                console.error(err);
+                alert('An error occurred while deleting the question.');
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

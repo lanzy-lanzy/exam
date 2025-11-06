@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Camera Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        video { width: 100%; max-width: 400px; height: 300px; background: #000; }
+        .status { margin: 10px 0; padding: 10px; background: #f0f0f0; border-radius: 5px; }
+        button { padding: 10px 20px; margin: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Camera Access Test</h1>
+        <video id="video" autoplay muted></video>
+        <div class="status" id="status">Click "Start Camera" to test</div>
+        <button onclick="startCamera()">Start Camera</button>
+        <button onclick="stopCamera()">Stop Camera</button>
+    </div>
+
+    <script>
+        let stream = null;
+        const video = document.getElementById('video');
+        const status = document.getElementById('status');
+
+        async function startCamera() {
+            try {
+                status.textContent = 'Requesting camera access...';
+                
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: 'user' },
+                    audio: false
+                });
+                
+                video.srcObject = stream;
+                status.textContent = '✅ Camera working! You should see your video above.';
+                status.style.background = '#d4edda';
+                
+            } catch (error) {
+                console.error('Camera error:', error);
+                status.textContent = '❌ Camera access failed: ' + error.message;
+                status.style.background = '#f8d7da';
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                video.srcObject = null;
+                status.textContent = 'Camera stopped';
+                status.style.background = '#f0f0f0';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Answer Key - {{ exam.title }}{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-xl shadow-lg p-8">
+    <h1 class="text-2xl font-bold mb-4">Answer Key — {{ exam.title }}</h1>
+
+    {% if not key_items %}
+        <p class="text-gray-600">No answer key available for this exam.</p>
+    {% else %}
+        <ol class="list-decimal ml-6 space-y-2">
+        {% for item in key_items %}
+            <li>
+                <div class="font-medium">Question {{ item.number }}:</div>
+                <div class="text-sm text-gray-700">
+                    {% if item.type in 'mcq,tf' %}
+                        {{ item.correct_display }}
+                    {% else %}
+                        {{ item.correct_display|default:'N/A' }}
+                    {% endif %}
+                </div>
+            </li>
+        {% endfor %}
+        </ol>
+    {% endif %}
+
+    <div class="mt-6">
+        <a href="{% url 'exams:print_answer_key_pdf' exam.id %}" class="px-4 py-2 bg-accent-orange text-white rounded">Download PDF</a>
+        <a href="{% url 'exams:print_exam_pdf' exam.id %}" class="px-4 py-2 ml-2 border rounded">Back to Questionnaire</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends 'accounts/instructor_base.html' %}
+{% load static %}
+
+{% block title %}Import Details - {{ import_session.file.name }} - EXAMTOS{% endblock title %}
+
+{% block instructor_content %}
+<div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Import Details</h1>
+            <p class="text-gray-600 mt-2">{{ import_session.file.name }}</p>
+        </div>
+        <div class="flex space-x-3">
+            <a href="{% url 'testbank:import_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors">
+                Back to Imports
+            </a>
+            <a href="{% url 'testbank:import_questions' %}" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                New Import
+            </a>
+        </div>
+    </div>
+
+    <!-- Import Summary -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+        <div class="flex items-center justify-between mb-6">
+            <h2 class="text-xl font-semibold text-gray-900">Import Summary</h2>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
+                {% if import_session.status == 'completed' %}bg-green-100 text-green-800
+                {% elif import_session.status == 'processing' %}bg-yellow-100 text-yellow-800
+                {% elif import_session.status == 'failed' %}bg-red-100 text-red-800
+                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                {{ import_session.get_status_display }}
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+            <div class="text-center p-4 bg-gray-50 rounded-lg">
+                <div class="text-2xl font-bold text-gray-900">{{ import_session.total_questions_found }}</div>
+                <div class="text-sm text-gray-600">Questions Found</div>
+            </div>
+            <div class="text-center p-4 bg-green-50 rounded-lg">
+                <div class="text-2xl font-bold text-green-600">{{ import_session.questions_imported }}</div>
+                <div class="text-sm text-gray-600">Successfully Imported</div>
+            </div>
+            <div class="text-center p-4 bg-red-50 rounded-lg">
+                <div class="text-2xl font-bold text-red-600">{{ import_session.questions_failed }}</div>
+                <div class="text-sm text-gray-600">Failed to Import</div>
+            </div>
+            <div class="text-center p-4 bg-blue-50 rounded-lg">
+                <div class="text-2xl font-bold text-blue-600">
+                    {% if import_session.total_questions_found > 0 %}
+                        {{ import_session.questions_imported|floatformat:0 }}%
+                    {% else %}
+                        0%
+                    {% endif %}
+                </div>
+                <div class="text-sm text-gray-600">Success Rate</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <h3 class="text-sm font-medium text-gray-700 mb-2">File Information</h3>
+                <dl class="space-y-1 text-sm">
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">File Name:</dt>
+                        <dd class="text-gray-900">{{ import_session.file.name }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">File Type:</dt>
+                        <dd class="text-gray-900">{{ import_session.get_import_type_display }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">Uploaded:</dt>
+                        <dd class="text-gray-900">{{ import_session.created_at|date:"M d, Y H:i" }}</dd>
+                    </div>
+                </dl>
+            </div>
+            <div>
+                <h3 class="text-sm font-medium text-gray-700 mb-2">Default Settings Used</h3>
+                <dl class="space-y-1 text-sm">
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">Topic:</dt>
+                        <dd class="text-gray-900">{{ import_session.default_topic.name }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">Bloom Level:</dt>
+                        <dd class="text-gray-900">{{ import_session.default_bloom_level.name }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-600">Difficulty:</dt>
+                        <dd class="text-gray-900">{{ import_session.default_difficulty }}/5</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Log -->
+    {% if import_session.error_log %}
+    <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+        <h2 class="text-xl font-semibold text-gray-900 mb-4">Error Log</h2>
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+            <pre class="text-sm text-red-800 whitespace-pre-wrap">{{ import_session.error_log }}</pre>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Imported Questions -->
+    {% if imported_questions %}
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-xl font-semibold text-gray-900">Imported Questions</h2>
+            <a href="{% url 'testbank:question_list' %}" class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                View All Questions →
+            </a>
+        </div>
+
+        <div class="space-y-4">
+            {% for question in imported_questions %}
+            <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                <div class="flex justify-between items-start">
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-3 mb-2">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                {% if question.question_type == 'mcq' %}bg-blue-100 text-blue-800
+                                {% elif question.question_type == 'tf' %}bg-green-100 text-green-800
+                                {% elif question.question_type == 'sa' %}bg-yellow-100 text-yellow-800
+                                {% else %}bg-purple-100 text-purple-800{% endif %}">
+                                {{ question.get_question_type_display }}
+                            </span>
+                            <span class="text-sm text-gray-600">{{ question.topic.name }}</span>
+                            <span class="text-sm text-gray-600">{{ question.bloom_level.name }}</span>
+                            <span class="text-sm text-gray-600">Difficulty: {{ question.difficulty }}/5</span>
+                        </div>
+                        <p class="text-gray-900 font-medium">{{ question.text|truncatewords:20 }}</p>
+                        {% if question.question_type == 'mcq' and question.choices.all %}
+                            <div class="mt-2 text-sm text-gray-600">
+                                <span class="font-medium">Choices:</span>
+                                {% for choice in question.choices.all %}
+                                    <span class="{% if choice.is_correct %}text-green-600 font-medium{% endif %}">
+                                        {{ choice.choice_letter }}.
+                                    </span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="ml-4 flex-shrink-0">
+                        <a href="{% url 'testbank:question_detail' question.id %}" class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                            View →
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock instructor_content %}

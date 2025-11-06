@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}EXAMTOS{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link rel="stylesheet" href="/static/mobile.css">
+    <style>
+        :root {
+            --primary-dark: #1B1A17;
+            --accent-orange: #F0A500;
+            --accent-red: #E45826;
+            --light-beige: #E6D5B8;
+        }
+        .bg-primary { background-color: var(--primary-dark); }
+        .bg-accent-orange { background-color: var(--accent-orange); }
+        .bg-accent-red { background-color: var(--accent-red); }
+        .bg-light-beige { background-color: var(--light-beige); }
+        .text-primary { color: var(--primary-dark); }
+        .text-accent-orange { color: var(--accent-orange); }
+        .text-accent-red { color: var(--accent-red); }
+        .text-light-beige { color: var(--light-beige); }
+        .border-primary { border-color: var(--primary-dark); }
+        .border-accent-orange { border-color: var(--accent-orange); }
+        .border-accent-red { border-color: var(--accent-red); }
+        .hover-bg-accent-orange:hover { background-color: var(--accent-orange); }
+        .hover-bg-accent-red:hover { background-color: var(--accent-red); }
+        .hover-text-primary:hover { color: var(--primary-dark); }
+        .btn-primary {
+            background-color: var(--accent-orange);
+            color: var(--primary-dark);
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: var(--accent-red);
+            color: white;
+        }
+        .btn-secondary {
+            background-color: var(--primary-dark);
+            color: var(--light-beige);
+            border: 2px solid var(--accent-orange);
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .btn-secondary:hover {
+            background-color: var(--accent-orange);
+            color: var(--primary-dark);
+        }
+        .dashboard-header {
+            background-color: var(--primary-dark);
+            color: var(--light-beige);
+            height: 64px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        /* Updated sidebar with gradient background */
+        .dashboard-sidebar {
+            background: linear-gradient(180deg, #1B1A17 0%, #2D2C29 100%);
+            border-right: 1px solid #3a3936;
+        }
+        .sidebar-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        .sidebar-header {
+            border-bottom: 1px solid #3a3936;
+        }
+        .sidebar-brand {
+            color: var(--accent-orange);
+            font-weight: bold;
+        }
+        .sidebar-user {
+            color: var(--light-beige);
+            font-size: 0.875rem;
+        }
+        .sidebar-nav {
+            padding: 1rem 0;
+        }
+        .sidebar-nav-section {
+            margin-bottom: 1rem;
+        }
+        .sidebar-nav-title {
+            padding: 0.5rem 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent-orange);
+        }
+        .sidebar-nav-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            color: var(--light-beige);
+            text-decoration: none;
+            transition: all 0.2s ease;
+            border-left: 4px solid transparent;
+        }
+        .sidebar-nav-item:hover {
+            background-color: rgba(228, 88, 38, 0.2);
+            color: white;
+        }
+        .sidebar-nav-item.active {
+            background: linear-gradient(90deg, rgba(228, 88, 38, 0.3) 0%, rgba(228, 88, 38, 0.1) 100%);
+            color: white;
+            border-left: 4px solid var(--accent-red);
+        }
+        .sidebar-nav-icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            margin-right: 0.75rem;
+        }
+        .sidebar-nav-text {
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-light-beige">
+    <div class="dashboard-layout" x-data="{ 
+        sidebarOpen: window.innerWidth >= 1024,
+        isMobile: window.innerWidth < 1024
+    }" x-init="
+        // Update mobile state on resize
+        window.addEventListener('resize', () => {
+            isMobile = window.innerWidth < 1024;
+            if (!isMobile) {
+                sidebarOpen = true;
+            }
+        });
+    ">
+        <!-- Dashboard Header -->
+        <header class="dashboard-header">
+            <div class="flex items-center justify-between h-full px-4 lg:px-6">
+                <!-- Left side: Logo and mobile menu toggle -->
+                <div class="flex items-center space-x-4">
+                    <!-- Mobile menu toggle -->
+                    <button 
+                        @click="sidebarOpen = !sidebarOpen"
+                        class="lg:hidden p-2 rounded-lg text-light-beige hover:text-white hover:bg-primary transition-colors"
+                        aria-label="Toggle sidebar"
+                    >
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                    
+                    <!-- Logo -->
+                    <a href="{% url 'home' %}" class="flex items-center space-x-2">
+                        <div class="w-8 h-8 bg-accent-orange rounded-lg flex items-center justify-center">
+                            <span class="text-primary font-bold text-sm">E</span>
+                        </div>
+                        <span class="text-xl font-bold text-light-beige hidden sm:block">EXAMTOS</span>
+                    </a>
+                </div>
+                
+                <!-- Right side: User menu -->
+                <div class="flex items-center space-x-4">
+                    <!-- User info -->
+                    <div class="hidden md:flex items-center space-x-3">
+                        <div class="text-right">
+                            <div class="text-sm font-medium text-light-beige">{{ user.username }}</div>
+                            <div class="text-xs text-light-beige/80">{{ user.get_role_display }}</div>
+                        </div>
+                        <div class="w-8 h-8 bg-accent-orange/20 rounded-full flex items-center justify-center">
+                            <span class="text-accent-orange font-medium text-sm">{{ user.username|first|upper }}</span>
+                        </div>
+                    </div>
+                    
+                    <!-- User menu dropdown -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button 
+                            @click="open = !open"
+                            @click.away="open = false"
+                            class="flex items-center space-x-2 p-2 rounded-lg text-light-beige hover:text-white hover:bg-primary transition-colors"
+                        >
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <!-- Dropdown menu -->
+                        <div 
+                            x-show="open"
+                            x-transition:enter="transition ease-out duration-100"
+                            x-transition:enter-start="transform opacity-0 scale-95"
+                            x-transition:enter-end="transform opacity-100 scale-100"
+                            x-transition:leave="transition ease-in duration-75"
+                            x-transition:leave-start="transform opacity-100 scale-100"
+                            x-transition:leave-end="transform opacity-0 scale-95"
+                            class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50"
+                        >
+                            <a href="{% url 'accounts:profile' %}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-light-beige hover:text-primary">Profile</a>
+                            {% if user.role == 'admin' %}
+                                <a href="{% url 'admin:index' %}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-light-beige hover:text-primary">Admin Panel</a>
+                            {% endif %}
+                            <div class="border-t border-gray-200 my-1"></div>
+                            <a href="{% url 'accounts:logout' %}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-light-beige hover:text-primary">Sign out</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Dashboard Body -->
+        <div class="dashboard-body">
+            <!-- Sidebar Overlay for Mobile -->
+            <div 
+                x-show="sidebarOpen && isMobile"
+                x-transition:enter="transition-opacity ease-linear duration-300"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="transition-opacity ease-linear duration-300"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                @click="sidebarOpen = false"
+                class="sidebar-overlay"
+                :class="{ 'open': sidebarOpen && isMobile }"
+            ></div>
+            
+            <!-- Sidebar -->
+            <aside 
+                class="dashboard-sidebar"
+                :class="{ 'open': sidebarOpen }"
+                x-show="sidebarOpen || !isMobile"
+                x-transition:enter="transition ease-in-out duration-300"
+                x-transition:enter-start="transform -translate-x-full"
+                x-transition:enter-end="transform translate-x-0"
+                x-transition:leave="transition ease-in-out duration-300"
+                x-transition:leave-start="transform translate-x-0"
+                x-transition:leave-end="transform -translate-x-full"
+            >
+                {% block sidebar_content %}
+                <!-- Default sidebar content -->
+                <div class="sidebar-header px-4 py-4">
+                    <div class="sidebar-brand text-lg">{% block sidebar_title %}Dashboard{% endblock %}</div>
+                    <div class="sidebar-user mt-1">{{ user.username }}</div>
+                </div>
+                
+                <nav class="sidebar-nav">
+                    {% block sidebar_nav %}
+                    <!-- Navigation items will be defined in child templates -->
+                    {% endblock %}
+                </nav>
+                {% endblock sidebar_content %}
+            </aside>
+            
+            <!-- Main Content -->
+            <main class="dashboard-main">
+                <div class="p-4 lg:p-6 h-full">
+                    {% block dashboard_content %}
+                    <!-- Main dashboard content -->
+                    {% endblock %}
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script>
+        // Enhanced sidebar functionality
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('dashboardSidebar', () => ({
+                sidebarOpen: window.innerWidth >= 1024,
+                isMobile: window.innerWidth < 1024,
+                
+                init() {
+                    // Handle window resize
+                    window.addEventListener('resize', () => {
+                        this.isMobile = window.innerWidth < 1024;
+                        if (!this.isMobile) {
+                            this.sidebarOpen = true;
+                        }
+                    });
+                    
+                    // Handle escape key
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape' && this.isMobile && this.sidebarOpen) {
+                            this.sidebarOpen = false;
+                        }
+                    });
+                }
+            }));
+        });
+    </script>
+    
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

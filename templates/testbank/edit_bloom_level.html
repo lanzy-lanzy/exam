@@ -1,0 +1,87 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Edit Bloom Level - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex items-center mb-6">
+        <a href="{% url 'testbank:bloom_level_list' %}" class="text-gray-500 hover:text-gray-700 mr-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+        </a>
+        <h1 class="text-2xl font-bold">Edit Bloom Level: {{ bloom_level.name }}</h1>
+    </div>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-4 rounded-lg {% if message.tags == 'success' %}bg-green-50 text-green-800 border border-green-200{% else %}bg-red-50 text-red-800 border border-red-200{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <form method="post" class="max-w-2xl">
+        {% csrf_token %}
+        
+        <div class="mb-6">
+            <label for="{{ form.name.id_for_label }}" class="block text-gray-700 font-medium mb-2">
+                Bloom Level Name <span class="text-red-500">*</span>
+            </label>
+            {{ form.name }}
+            {% if form.name.errors %}
+                <div class="mt-1 text-red-600 text-sm">
+                    {% for error in form.name.errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <p class="text-sm text-gray-500 mt-1">Enter the name of the cognitive level (e.g., Remember, Understand, Apply)</p>
+        </div>
+        
+        <div class="mb-6">
+            <label for="{{ form.description.id_for_label }}" class="block text-gray-700 font-medium mb-2">
+                Description
+            </label>
+            {{ form.description }}
+            {% if form.description.errors %}
+                <div class="mt-1 text-red-600 text-sm">
+                    {% for error in form.description.errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <p class="text-sm text-gray-500 mt-1">Describe what this cognitive level involves (optional)</p>
+        </div>
+        
+        <div class="flex space-x-4">
+            <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-6 rounded">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                Update Bloom Level
+            </button>
+            <a href="{% url 'testbank:bloom_level_list' %}" class="bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 px-6 rounded">
+                Cancel
+            </a>
+        </div>
+    </form>
+    
+    <!-- Bloom Level Usage Information -->
+    <div class="mt-8 p-4 bg-blue-50 rounded-lg">
+        <h3 class="font-medium text-blue-700 mb-2">Bloom Level Usage</h3>
+        <div class="text-sm text-blue-600">
+            <p class="mb-1">
+                <strong>Questions:</strong> {{ bloom_level.questions.count }} question{{ bloom_level.questions.count|pluralize }} use{{ bloom_level.questions.count|pluralize:"s," }} this bloom level
+            </p>
+            {% if bloom_level.questions.count > 0 %}
+                <div class="mt-3">
+                    <a href="{% url 'testbank:question_list' %}?bloom_level={{ bloom_level.id }}" class="text-blue-600 hover:text-blue-800 text-sm underline">
+                        View questions using this bloom level
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

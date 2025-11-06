@@ -1,0 +1,511 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Exam Templates - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<!-- Header Section -->
+<div class="mb-8">
+    <div class="bg-gradient-to-r from-accent-orange to-accent-red rounded-xl shadow-lg p-8 text-primary">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold mb-2">Exam Templates</h1>
+                <p class="text-light-beige text-lg">Design and manage your exam specifications</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="hidden md:block bg-primary/10 backdrop-blur-sm rounded-lg p-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-light-beige" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <a href="{% url 'testspecs:create_template' %}"
+                   class="bg-primary/20 backdrop-blur-sm hover:bg-primary/30 text-primary font-semibold py-3 px-6 rounded-lg transition-all duration-200 flex items-center shadow-lg border border-accent-orange">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Create New Template
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search and Filter Section -->
+<div class="bg-white rounded-xl shadow-lg border border-accent-orange/30 p-6 mb-8">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+        <div class="flex-1 max-w-md">
+            <div class="relative">
+                <input type="text" id="template-search" placeholder="Search templates by name or description..."
+                       class="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange transition-colors">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="text-sm text-gray-600">
+                <span id="template-count">{{ page_obj.paginator.count }}</span> template{{ page_obj.paginator.count|pluralize }}
+            </div>
+            
+            <!-- View Toggle -->
+            <div class="flex items-center bg-light-beige rounded-lg p-1">
+                <button id="view-cards" class="{% if view_mode == 'cards' %}bg-white shadow-sm{% endif %} px-3 py-1 rounded text-sm font-medium transition-all duration-200 {% if view_mode == 'cards' %}text-accent-orange{% else %}text-gray-600 hover:text-primary{% endif %}">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    Cards
+                </button>
+                <button id="view-table" class="{% if view_mode == 'table' %}bg-white shadow-sm{% endif %} px-3 py-1 rounded text-sm font-medium transition-all duration-200 {% if view_mode == 'table' %}text-accent-orange{% else %}text-gray-600 hover:text-primary{% endif %}">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0V4a1 1 0 011-1h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4z" />
+                    </svg>
+                    Table
+                </button>
+            </div>
+            
+            <select id="sort-templates" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-accent-orange focus:border-accent-orange">
+                <option value="name">Sort by Name</option>
+                <option value="created">Sort by Date Created</option>
+                <option value="cells">Sort by Complexity</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- Templates Display -->
+{% if view_mode == 'table' %}
+    <!-- Table View -->
+    <div class="bg-white rounded-xl shadow-lg border border-accent-orange/30 overflow-hidden" id="templates-table">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-light-beige">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-primary uppercase tracking-wider">Template</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-primary uppercase tracking-wider">Cells</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-primary uppercase tracking-wider">Created</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-primary uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200" id="templates-table-body">
+                    {% for template in page_obj %}
+                    <tr class="template-row hover:bg-light-beige/50 transition-colors"
+                        data-name="{{ template.name|lower }}"
+                        data-description="{{ template.description|default:''|lower }}"
+                        data-created="{{ template.created_at|date:'Y-m-d' }}"
+                        data-cells="{{ template.specification_cells.count }}">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-10 w-10">
+                                    <div class="h-10 w-10 rounded-lg bg-accent-orange/10 flex items-center justify-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div class="ml-4">
+                                    <div class="text-sm font-medium text-primary">{{ template.name }}</div>
+                                    <div class="text-sm text-gray-500">{{ template.description|truncatewords:8|default:"No description" }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                                </svg>
+                                <span class="text-sm font-medium text-primary">{{ template.specification_cells.count }}</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {{ template.created_at|date:"M d, Y" }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div class="flex items-center space-x-2">
+                                <a href="{% url 'testspecs:template_detail' template.id %}"
+                                   class="inline-flex items-center px-2 py-1 border border-accent-orange/30 rounded text-xs font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    View
+                                </a>
+                                <a href="{% url 'testspecs:edit_template' template.id %}"
+                                   class="inline-flex items-center px-2 py-1 border border-accent-orange/30 rounded text-xs font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    Edit
+                                </a>
+                                <a href="{% url 'testspecs:validate_template' template.id %}"
+                                   class="inline-flex items-center px-2 py-1 border border-accent-orange/30 rounded text-xs font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    Validate
+                                </a>
+                                <button data-template-id="{{ template.id }}" data-template-name="{{ template.name|escapejs }}"
+                                        class="delete-template-btn inline-flex items-center px-2 py-1 border border-accent-red/30 rounded text-xs font-medium text-accent-red bg-accent-red/10 hover:bg-accent-red/20 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                    Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="px-6 py-12 text-center">
+                            <div class="text-gray-500">
+                                <div class="mx-auto h-12 w-12 text-gray-400 mb-4">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                </div>
+                                <h3 class="text-lg font-medium text-primary mb-2">No templates found</h3>
+                                <p class="text-gray-500 mb-4">Get started by creating your first exam template.</p>
+                                <a href="{% url 'testspecs:create_template' %}"
+                                   class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-primary bg-accent-orange hover:bg-accent-red">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                    </svg>
+                                    Create Template
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% else %}
+    <!-- Cards View -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="templates-grid">
+    {% for template in page_obj %}
+    <div class="template-card bg-white rounded-xl shadow-lg border border-accent-orange/30 overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
+         data-name="{{ template.name|lower }}"
+         data-description="{{ template.description|default:''|lower }}"
+         data-created="{{ template.created_at|date:'Y-m-d' }}"
+         data-cells="{{ template.specification_cells.count }}">
+
+        <!-- Template Header -->
+        <div class="bg-gradient-to-r from-light-beige to-accent-orange/10 p-6 border-b border-accent-orange/20">
+            <div class="flex items-start justify-between">
+                <div class="flex-1">
+                    <h3 class="font-bold text-xl text-primary mb-2 line-clamp-2">{{ template.name }}</h3>
+                    <p class="text-gray-600 text-sm line-clamp-3">
+                        {{ template.description|truncatewords:20|default:"No description provided" }}
+                    </p>
+                </div>
+                <div class="ml-4">
+                    <div class="bg-accent-orange/10 rounded-lg p-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Template Stats -->
+        <div class="p-6">
+            <div class="flex items-center justify-between text-sm text-gray-600 mb-6">
+                <div class="flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                    <span class="font-medium">{{ template.specification_cells.count }} cells</span>
+                </div>
+                <div class="flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3a2 2 0 012-2h8a2 2 0 012 2v4m-4 8V9a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2z" />
+                    </svg>
+                    <span>{{ template.created_at|date:"M d, Y" }}</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap gap-2">
+                <a href="{% url 'testspecs:template_detail' template.id %}"
+                   class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-accent-orange/30 rounded-lg text-sm font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    View
+                </a>
+                <a href="{% url 'testspecs:edit_template' template.id %}"
+                   class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-accent-orange/30 rounded-lg text-sm font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    Edit
+                </a>
+                <a href="{% url 'testspecs:validate_template' template.id %}"
+                   class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-accent-orange/30 rounded-lg text-sm font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Validate
+                </a>
+                <button data-template-id="{{ template.id }}" data-template-name="{{ template.name|escapejs }}"
+                        class="delete-template-btn flex-1 inline-flex items-center justify-center px-3 py-2 border border-accent-red/30 rounded-lg text-sm font-medium text-accent-red bg-accent-red/10 hover:bg-accent-red/20 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-span-3">
+        <div class="text-center py-16">
+            <div class="mx-auto h-24 w-24 text-gray-400 mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+            </div>
+            <h3 class="text-xl font-medium text-primary mb-2">No templates found</h3>
+            <p class="text-gray-500 mb-8 max-w-md mx-auto">
+                Get started by creating your first exam template. Templates define the structure and question distribution for your exams.
+            </p>
+            <div class="space-y-4">
+                <a href="{% url 'testspecs:create_template' %}"
+                   class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-lg shadow-sm text-primary bg-accent-orange hover:bg-accent-red focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-orange transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Create Your First Template
+                </a>
+                <div>
+                    <a href="{% url 'testbank:question_list' %}" class="text-accent-orange hover:text-accent-red text-sm font-medium">
+                        Or manage your question bank first →
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<div class="mt-12 flex justify-center">
+    <nav class="inline-flex rounded-lg shadow-sm border border-accent-orange/30 overflow-hidden">
+        {% if page_obj.has_previous %}
+            <a href="?page=1" class="px-4 py-3 text-sm font-medium text-primary bg-white hover:bg-light-beige border-r border-accent-orange/20 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                </svg>
+                First
+            </a>
+            <a href="?page={{ page_obj.previous_page_number }}" class="px-4 py-3 text-sm font-medium text-primary bg-white hover:bg-light-beige border-r border-accent-orange/20 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                Previous
+            </a>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+                <span class="px-4 py-3 text-sm font-medium text-primary bg-accent-orange border-r border-accent-orange">
+                    {{ num }}
+                </span>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                <a href="?page={{ num }}" class="px-4 py-3 text-sm font-medium text-primary bg-white hover:bg-light-beige border-r border-accent-orange/20 transition-colors">
+                    {{ num }}
+                </a>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}" class="px-4 py-3 text-sm font-medium text-primary bg-white hover:bg-light-beige border-r border-accent-orange/20 transition-colors">
+                Next
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+            <a href="?page={{ page_obj.paginator.num_pages }}" class="px-4 py-3 text-sm font-medium text-primary bg-white hover:bg-light-beige transition-colors">
+                Last
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                </svg>
+            </a>
+        {% endif %}
+    </nav>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('template-search');
+    const sortSelect = document.getElementById('sort-templates');
+    const templatesGrid = document.getElementById('templates-grid');
+    const templatesTable = document.getElementById('templates-table');
+    const templateCards = document.querySelectorAll('.template-card');
+    const templateRows = document.querySelectorAll('.template-row');
+    const templateCount = document.getElementById('template-count');
+    const viewCardsBtn = document.getElementById('view-cards');
+    const viewTableBtn = document.getElementById('view-table');
+
+    // Add event listeners to delete buttons
+    document.querySelectorAll('.delete-template-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const templateId = this.getAttribute('data-template-id');
+            const templateName = this.getAttribute('data-template-name');
+            confirmDeleteTemplate(templateId, templateName);
+        });
+    });
+
+    // View toggle functionality
+    function toggleView(viewMode) {
+        const currentUrl = new URL(window.location);
+        currentUrl.searchParams.set('view', viewMode);
+        window.location.href = currentUrl.toString();
+    }
+
+    if (viewCardsBtn) {
+        viewCardsBtn.addEventListener('click', function() {
+            toggleView('cards');
+        });
+    }
+
+    if (viewTableBtn) {
+        viewTableBtn.addEventListener('click', function() {
+            toggleView('table');
+        });
+    }
+
+    // Search functionality
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase().trim();
+        let visibleCount = 0;
+        const isTableView = templatesTable && !templatesTable.classList.contains('hidden');
+        const items = isTableView ? templateRows : templateCards;
+
+        items.forEach(item => {
+            const name = item.getAttribute('data-name');
+            const description = item.getAttribute('data-description');
+            const isVisible = name.includes(searchTerm) || description.includes(searchTerm);
+
+            if (isVisible) {
+                item.style.display = isTableView ? 'table-row' : 'block';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+            }
+        });
+
+        // Update count
+        templateCount.textContent = visibleCount;
+
+        // Show/hide empty state
+        const container = isTableView ? templatesTable : templatesGrid;
+        const emptyState = container.querySelector('#search-empty-state');
+        
+        if (visibleCount === 0 && searchTerm) {
+            if (!emptyState) {
+                const searchEmptyState = document.createElement('div');
+                searchEmptyState.id = 'search-empty-state';
+                
+                if (isTableView) {
+                    searchEmptyState.className = 'text-center py-8';
+                    searchEmptyState.innerHTML = `
+                        <div class="text-gray-500">
+                            <div class="mx-auto h-12 w-12 text-gray-400 mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-medium text-primary mb-2">No templates found</h3>
+                            <p class="text-gray-500">No templates match your search for "${searchTerm}"</p>
+                            <button onclick="clearSearch()" class="mt-4 text-accent-orange hover:text-accent-red font-medium">Clear search</button>
+                        </div>
+                    `;
+                    const tbody = container.querySelector('tbody');
+                    const emptyRow = document.createElement('tr');
+                    emptyRow.innerHTML = `<td colspan="4">${searchEmptyState.outerHTML}</td>`;
+                    tbody.appendChild(emptyRow);
+                } else {
+                    searchEmptyState.className = 'col-span-3 text-center py-16';
+                    searchEmptyState.innerHTML = `
+                        <div class="mx-auto h-16 w-16 text-gray-400 mb-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-medium text-primary mb-2">No templates found</h3>
+                        <p class="text-gray-500">No templates match your search for "${searchTerm}"</p>
+                        <button onclick="clearSearch()" class="mt-4 text-accent-orange hover:text-accent-red font-medium">Clear search</button>
+                    `;
+                    container.appendChild(searchEmptyState);
+                }
+            }
+        } else {
+            if (emptyState) {
+                emptyState.remove();
+            }
+            // Also remove table empty rows
+            const tableEmptyRows = container.querySelectorAll('tr:has(#search-empty-state)');
+            tableEmptyRows.forEach(row => row.remove());
+        }
+    });
+
+    // Sort functionality
+    sortSelect.addEventListener('change', function() {
+        const sortBy = this.value;
+        const isTableView = templatesTable && !templatesTable.classList.contains('hidden');
+        const items = isTableView ? Array.from(templateRows) : Array.from(templateCards);
+        const container = isTableView ? templatesTable.querySelector('tbody') : templatesGrid;
+
+        items.sort((a, b) => {
+            switch (sortBy) {
+                case 'name':
+                    return a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'));
+                case 'created':
+                    return new Date(b.getAttribute('data-created')) - new Date(a.getAttribute('data-created'));
+                case 'cells':
+                    return parseInt(b.getAttribute('data-cells')) - parseInt(a.getAttribute('data-cells'));
+                default:
+                    return 0;
+            }
+        });
+
+        // Re-append sorted items
+        items.forEach(item => {
+            container.appendChild(item);
+        });
+    });
+
+    // Add smooth hover animations for cards
+    templateCards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-8px)';
+        });
+
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+        });
+    });
+});
+
+// Clear search function
+function clearSearch() {
+    const searchInput = document.getElementById('template-search');
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input'));
+}
+
+// Delete confirmation function
+function confirmDeleteTemplate(templateId, templateName) {
+    if (confirm(`Are you sure you want to delete the template "${templateName}"? This action cannot be undone.`)) {
+        window.location.href = `/testspecs/templates/${templateId}/delete/`;
+    }
+}
+</script>
+</div>
+{% endblock %}

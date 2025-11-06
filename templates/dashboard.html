@@ -1,0 +1,319 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Instructor Dashboard - EXAMTOS{% endblock %}
+
+{% block instructor_content %}
+<style>
+    .dashboard-card {
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+    }
+    .dashboard-card:hover {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    .dashboard-card-header {
+        padding: 1.5rem 1.5rem 1rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .dashboard-card-body {
+        padding: 1.5rem;
+    }
+    .stats-card {
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        padding: 1.5rem;
+        transition: all 0.3s ease;
+    }
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    .stats-card-icon {
+        width: 3rem;
+        height: 3rem;
+        border-radius: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1rem;
+    }
+    .stats-card-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--primary-dark);
+        margin-bottom: 0.25rem;
+    }
+    .stats-card-label {
+        font-size: 0.875rem;
+        color: #6b7280;
+    }
+</style>
+
+<div class="space-y-6">
+    <!-- Welcome Header -->
+    <div class="dashboard-card">
+        <div class="dashboard-card-body">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                <div class="mb-4 lg:mb-0">
+                    <h1 class="text-3xl font-bold text-primary mb-2">Welcome back, {{ user.username }}!</h1>
+                    <p class="text-gray-600">Manage your courses, create exams, and track student progress.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <a href="{% url 'testbank:create_question' %}" class="btn-primary inline-flex items-center justify-center px-4 py-2 rounded-lg">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                        </svg>
+                        Create Question
+                    </a>
+                    <a href="{% url 'exams:generate_exam' %}" class="btn-secondary inline-flex items-center justify-center px-4 py-2 rounded-lg">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        Generate Exam
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Stats Overview -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="stats-card">
+            <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                          d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ questions_count }}</div>
+            <div class="stats-card-label">Questions</div>
+        </div>
+        
+        <div class="stats-card">
+            <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ templates_count }}</div>
+            <div class="stats-card-label">Templates</div>
+        </div>
+        
+        <div class="stats-card">
+            <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ exams_count }}</div>
+            <div class="stats-card-label">Exams</div>
+        </div>
+        
+        <div class="stats-card">
+            <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                          d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z"></path>
+                </svg>
+            </div>
+            <div class="stats-card-value">{{ tokens_count }}</div>
+            <div class="stats-card-label">Tokens</div>
+        </div>
+    </div>
+    
+    <!-- Quick Actions Grid -->
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <h2 class="text-xl font-semibold text-primary">Quick Actions</h2>
+            <p class="text-sm text-gray-600 mt-1">Common tasks and shortcuts</p>
+        </div>
+        <div class="dashboard-card-body">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <a href="{% url 'testbank:create_question' %}" class="group flex flex-col items-center p-6 rounded-lg border border-gray-200 hover:border-accent-orange hover:bg-light-beige transition-all duration-200">
+                    <div class="w-12 h-12 bg-light-beige rounded-lg flex items-center justify-center group-hover:bg-accent-orange transition-colors mb-3">
+                        <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                        </svg>
+                    </div>
+                    <h3 class="font-medium text-primary text-center">Create Question</h3>
+                    <p class="text-xs text-gray-500 text-center mt-1">Add new questions to bank</p>
+                </a>
+                
+                <a href="{% url 'testspecs:create_template' %}" class="group flex flex-col items-center p-6 rounded-lg border border-gray-200 hover:border-accent-orange hover:bg-light-beige transition-all duration-200">
+                    <div class="w-12 h-12 bg-light-beige rounded-lg flex items-center justify-center group-hover:bg-accent-orange transition-colors mb-3">
+                        <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="font-medium text-primary text-center">New Template</h3>
+                    <p class="text-xs text-gray-500 text-center mt-1">Create exam template</p>
+                </a>
+                
+                <a href="{% url 'exams:generate_exam' %}" class="group flex flex-col items-center p-6 rounded-lg border border-gray-200 hover:border-accent-orange hover:bg-light-beige transition-all duration-200">
+                    <div class="w-12 h-12 bg-light-beige rounded-lg flex items-center justify-center group-hover:bg-accent-orange transition-colors mb-3">
+                        <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                    </div>
+                    <h3 class="font-medium text-primary text-center">Generate Exam</h3>
+                    <p class="text-xs text-gray-500 text-center mt-1">Create exam from template</p>
+                </a>
+                
+                <a href="{% url 'exams:exam_submissions_list' %}" class="group flex flex-col items-center p-6 rounded-lg border border-gray-200 hover:border-accent-orange hover:bg-light-beige transition-all duration-200">
+                    <div class="w-12 h-12 bg-light-beige rounded-lg flex items-center justify-center group-hover:bg-accent-orange transition-colors mb-3">
+                        <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                        </svg>
+                    </div>
+                    <h3 class="font-medium text-primary text-center">View Submissions</h3>
+                    <p class="text-xs text-gray-500 text-center mt-1">Check student results</p>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Activity and Upcoming Exams -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Recent Activity Card -->
+        <div class="dashboard-card">
+            <div class="dashboard-card-header">
+                <h2 class="text-xl font-semibold text-primary">Recent Activity</h2>
+                <p class="text-sm text-gray-600 mt-1">Your latest actions and updates</p>
+            </div>
+            <div class="dashboard-card-body">
+                <div class="space-y-4">
+                    <div class="flex items-start space-x-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-light-beige rounded-full flex items-center justify-center">
+                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-primary">New question added to "Database Systems"</p>
+                            <p class="text-xs text-gray-500">2 hours ago</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start space-x-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-light-beige rounded-full flex items-center justify-center">
+                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-primary">Template "Final Exam Template" was updated</p>
+                            <p class="text-xs text-gray-500">1 day ago</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start space-x-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-light-beige rounded-full flex items-center justify-center">
+                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-primary">Exam "Midterm CS101" was generated</p>
+                            <p class="text-xs text-gray-500">2 days ago</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start space-x-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-light-beige rounded-full flex items-center justify-center">
+                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-primary">10 exam tokens generated for "Final Math202"</p>
+                            <p class="text-xs text-gray-500">3 days ago</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 pt-4 border-t border-gray-200">
+                    <a href="#" class="text-sm text-accent-orange hover:text-accent-red font-medium">View all activity →</a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Upcoming Exams Card -->
+        <div class="dashboard-card">
+            <div class="dashboard-card-header">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-semibold text-primary">Upcoming Exams</h2>
+                        <p class="text-sm text-gray-600 mt-1">Scheduled and active exams</p>
+                    </div>
+                    <a href="{% url 'exams:generate_tokens_page' %}" class="text-sm text-accent-orange hover:text-accent-red font-medium">Generate Tokens</a>
+                </div>
+            </div>
+            <div class="dashboard-card-body">
+                <div class="space-y-4">
+                    <div class="border border-gray-200 rounded-lg p-4 hover:bg-light-beige transition-colors">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-semibold text-primary">Midterm CS101</h3>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-orange text-primary">Active</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-3">Oct 15, 2025 - 10:00 AM</p>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-gray-500">30 questions, 60 minutes</span>
+                            <div class="flex space-x-2">
+                                <a href="#" class="text-xs text-accent-orange hover:text-accent-red font-medium">View</a>
+                                <a href="{% url 'exams:generate_tokens_page' %}?exam_id=1" class="text-xs text-accent-orange hover:text-accent-red font-medium">Tokens</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="border border-gray-200 rounded-lg p-4 hover:bg-light-beige transition-colors">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-semibold text-primary">Final Math202</h3>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-light-beige text-primary">Draft</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-3">Dec 10, 2025 - 2:00 PM</p>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-gray-500">50 questions, 120 minutes</span>
+                            <div class="flex space-x-2">
+                                <a href="#" class="text-xs text-accent-orange hover:text-accent-red font-medium">View</a>
+                                <a href="{% url 'exams:generate_tokens_page' %}?exam_id=2" class="text-xs text-accent-orange hover:text-accent-red font-medium">Tokens</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="border border-gray-200 rounded-lg p-4 hover:bg-light-beige transition-colors">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-semibold text-primary">Quiz Physics301</h3>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-orange text-primary">Scheduled</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-3">Nov 5, 2025 - 9:00 AM</p>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-gray-500">15 questions, 30 minutes</span>
+                            <div class="flex space-x-2">
+                                <a href="#" class="text-xs text-accent-orange hover:text-accent-red font-medium">View</a>
+                                <a href="{% url 'exams:generate_tokens_page' %}?exam_id=3" class="text-xs text-accent-orange hover:text-accent-red font-medium">Tokens</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 pt-4 border-t border-gray-200">
+                    <a href="#" class="text-sm text-accent-orange hover:text-accent-red font-medium">View all exams →</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends 'accounts/student_base.html' %}
+
+{% block title %}Access Exam - EXAMTOS{% endblock %}
+
+{% block student_content %}
+<div class="max-w-2xl mx-auto bg-white rounded-lg shadow-md p-6">
+    <h1 class="text-2xl font-bold mb-6 text-center">Access Exam</h1>
+    
+    <div class="mb-6 p-4 border rounded">
+        <h2 class="text-xl font-semibold mb-2">{{ exam.title }}</h2>
+        <p class="text-gray-600 mb-4">{{ exam.description }}</p>
+        
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <p class="font-semibold">Instructor:</p>
+                <p>{{ exam.created_by.get_full_name|default:exam.created_by.username }}</p>
+            </div>
+            <div>
+                <p class="font-semibold">Duration:</p>
+                <p>{{ exam.duration_minutes }} minutes</p>
+            </div>
+            <div>
+                <p class="font-semibold">Created:</p>
+                <p>{{ exam.created_at|date:"M d, Y" }}</p>
+            </div>
+            <div>
+                <p class="font-semibold">Expires:</p>
+                <p>{{ token.expires_at|date:"M d, Y H:i" }}</p>
+            </div>
+        </div>
+    </div>
+    
+    {% if existing_attempt %}
+        {% if existing_attempt.is_submitted %}
+            <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6">
+                <p class="font-semibold text-blue-700">Exam Already Completed</p>
+                <p class="text-blue-700">You have already completed this exam on {{ existing_attempt.completed_at|date:"M d, Y H:i" }}.</p>
+            </div>
+            
+            <div class="flex justify-between">
+                <a href="{% url 'exams:student_dashboard' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Back to Dashboard</a>
+                <a href="{% url 'exams:exam_results' attempt_id=existing_attempt.id %}" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded">View Results</a>
+            </div>
+        {% else %}
+            <div class="bg-orange-50 border-l-4 border-orange-400 p-4 mb-6">
+                <p class="font-semibold text-orange-700">Resume Exam</p>
+                <p class="text-orange-700">You have an unfinished exam attempt started on {{ existing_attempt.started_at|date:"M d, Y H:i" }}. You can continue where you left off.</p>
+            </div>
+            
+            <form method="post">
+                {% csrf_token %}
+                <div class="flex justify-between">
+                    <a href="{% url 'exams:student_dashboard' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Cancel</a>
+                    <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded">Resume Exam</button>
+                </div>
+            </form>
+        {% endif %}
+    {% else %}
+        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+            <p class="font-semibold text-yellow-700">Important Notice</p>
+            <p class="text-yellow-700">Once you start the exam, the timer will begin and cannot be paused. Make sure you have a stable internet connection and are ready to begin.</p>
+        </div>
+        
+        <form method="post">
+            {% csrf_token %}
+            <div class="flex justify-between">
+                <a href="{% url 'exams:student_dashboard' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Cancel</a>
+                <button type="submit" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded">Start Exam</button>
+            </div>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}

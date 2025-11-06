@@ -1,0 +1,118 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Template Details - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold">{{ template.name }}</h1>
+        <div class="flex space-x-2">
+            <a href="{% url 'testspecs:add_specification_cell' template.id %}" class="bg-purple-500 hover:bg-purple-600 text-white py-2 px-4 rounded">Add Cell</a>
+            <a href="{% url 'testspecs:edit_template' template.id %}" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded">Edit</a>
+            <a href="{% url 'testspecs:validate_template' template.id %}" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded">Validate</a>
+            <a href="{% url 'testspecs:template_list' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Back to List</a>
+        </div>
+    </div>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <div class="mb-6">
+        <h2 class="text-lg font-semibold mb-2">Description</h2>
+        <p class="p-4 bg-gray-50 rounded border">{{ template.description|default:"No description provided" }}</p>
+    </div>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="border rounded-lg p-4">
+            <h3 class="font-semibold mb-3">Template Information</h3>
+            <div class="space-y-2">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Created By:</span>
+                    <span>{{ template.created_by.username }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Created At:</span>
+                    <span>{{ template.created_at|date:"M d, Y H:i" }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Last Updated:</span>
+                    <span>{{ template.updated_at|date:"M d, Y H:i" }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Status:</span>
+                    <span class="{% if template.is_active %}text-green-600{% else %}text-red-600{% endif %}">
+                        {% if template.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="border rounded-lg p-4">
+            <h3 class="font-semibold mb-3">Statistics</h3>
+            <div class="space-y-2">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Specification Cells:</span>
+                    <span>{{ template.specification_cells.count }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Exams Generated:</span>
+                    <span>{{ template.exams.count }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Total Questions:</span>
+                    <span>{{ total_questions }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Total Points:</span>
+                    <span>{{ total_points|floatformat:2 }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="mb-6">
+        <h2 class="text-xl font-bold mb-4">Specification Matrix</h2>
+        <div class="overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="py-2 px-4 border-b text-left">Topic</th>
+                        <th class="py-2 px-4 border-b text-left">Bloom Level</th>
+                        <th class="py-2 px-4 border-b text-left">Questions</th>
+                        <th class="py-2 px-4 border-b text-left">Points Each</th>
+                        <th class="py-2 px-4 border-b text-left">Total Points</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cell in template.specification_cells.all %}
+                    <tr class="border-b">
+                        <td class="py-2 px-4">{{ cell.topic.name }}</td>
+                        <td class="py-2 px-4">{{ cell.bloom_level.name }}</td>
+                        <td class="py-2 px-4">{{ cell.question_count }}</td>
+                        <td class="py-2 px-4">{{ cell.points_per_question }}</td>
+                        <td class="py-2 px-4">{{ cell.total_points|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-4 px-4 text-center">No specification cells found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="bg-gray-50">
+                    <tr>
+                        <td class="py-2 px-4 font-semibold" colspan="2">Totals</td>
+                        <td class="py-2 px-4 font-semibold">{{ total_questions }}</td>
+                        <td class="py-2 px-4"></td>
+                        <td class="py-2 px-4 font-semibold">{{ total_points|floatformat:2 }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

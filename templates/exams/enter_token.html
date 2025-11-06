@@ -1,0 +1,157 @@
+{% extends 'accounts/student_base.html' %}
+
+{% block title %}Enter Exam Token - EXAMTOS{% endblock %}
+
+{% block student_content %}
+<style>
+    /* Remove duplicate dashboard card styles since they're already defined in the base template */
+</style>
+
+<!-- Header Section -->
+<div class="mb-8">
+    <div class="dashboard-card">
+        <div class="dashboard-card-body">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                <div class="mb-4 lg:mb-0">
+                    <h1 class="text-3xl font-bold text-primary mb-2">Enter Exam Token</h1>
+                    <p class="text-gray-600">Access your exam using the token provided by your instructor</p>
+                </div>
+                <div class="flex items-center justify-center w-12 h-12 bg-light-beige rounded-lg">
+                    <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="mb-6 p-4 rounded-lg border-l-4 {% if message.tags == 'error' %}bg-red-50 border-red-400 text-red-700{% else %}bg-green-50 border-green-400 text-green-700{% endif %}">
+            <div class="flex items-center">
+                {% if message.tags == 'error' %}
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% else %}
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% endif %}
+                <span class="font-medium">{{ message }}</span>
+            </div>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Token Entry Form -->
+<div class="max-w-2xl mx-auto">
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <div class="flex items-center">
+                <div class="flex items-center justify-center w-10 h-10 bg-light-beige rounded-lg mr-3">
+                    <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-semibold text-primary">Access Your Exam</h2>
+                    <p class="text-sm text-gray-600 mt-1">Enter the unique token provided by your instructor</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-card-body">
+            <form method="post" class="space-y-6">
+                {% csrf_token %}
+                <div>
+                    <label for="token" class="block text-sm font-medium text-gray-700 mb-2">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                            </svg>
+                            Exam Token
+                        </div>
+                    </label>
+                    <div class="relative">
+                        <input type="text"
+                               id="token"
+                               name="token"
+                               required
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-orange focus:border-transparent transition-colors text-lg font-mono"
+                               placeholder="Enter your exam token (e.g., ABC123-DEF456-GHI789)"
+                               autocomplete="off"
+                               spellcheck="false">
+                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <p class="mt-2 text-sm text-gray-500">
+                        The token is case-sensitive and typically contains letters and numbers separated by dashes.
+                    </p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4">
+                    <a href="{% url 'exams:student_exams' %}"
+                       class="btn-secondary inline-flex items-center px-4 py-2 rounded-lg">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                        </svg>
+                        Back to My Exams
+                    </a>
+
+                    <button type="submit"
+                            class="btn-primary inline-flex items-center px-6 py-3 rounded-lg">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                        </svg>
+                        Access Exam
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Help Section -->
+    <div class="mt-8 bg-light-beige rounded-xl p-6 border border-accent-orange/30">
+        <div class="flex items-start">
+            <div class="flex-shrink-0">
+                <svg class="w-6 h-6 text-accent-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div class="ml-3">
+                <h3 class="text-sm font-medium text-primary">Need Help?</h3>
+                <div class="mt-2 text-sm text-gray-700">
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Make sure you have the correct token from your instructor</li>
+                        <li>Check that the token hasn't expired</li>
+                        <li>Ensure you're entering the token exactly as provided (case-sensitive)</li>
+                        <li>Contact your instructor if you're having trouble accessing the exam</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tokenInput = document.getElementById('token');
+
+    // Clean token input (remove extra spaces and normalize)
+    tokenInput.addEventListener('input', function(e) {
+        // Only trim whitespace and keep the original token format
+        let value = e.target.value.trim();
+        e.target.value = value;
+    });
+
+    // Focus on the token input when page loads
+    tokenInput.focus();
+});
+</script>
+{% endblock %}

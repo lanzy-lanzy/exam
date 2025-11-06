@@ -1,0 +1,53 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Tokens Generated - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Exam Tokens Generated</h1>
+    </div>
+    
+    <div class="mb-6 p-4 border rounded">
+        <h2 class="text-xl font-semibold mb-2">{{ exam.title }}</h2>
+        <p class="text-gray-600">{{ exam.description }}</p>
+    </div>
+    
+    <div class="mb-6">
+        <h3 class="text-lg font-semibold mb-4">Generated Tokens</h3>
+        <div class="overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-200">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="py-2 px-4 border-b text-left">Student</th>
+                        <th class="py-2 px-4 border-b text-left">Token</th>
+                        <th class="py-2 px-4 border-b text-left">Expires</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for token in tokens %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="py-2 px-4 border-b">{{ token.student_name }}</td>
+                        <td class="py-2 px-4 border-b font-mono bg-gray-50">{{ token.token }}</td>
+                        <td class="py-2 px-4 border-b">{{ token.expires_at|date:"M d, Y H:i" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6">
+        <p class="text-blue-700">Provide these tokens to the respective students so they can access the exam.</p>
+    </div>
+    
+    <div class="flex justify-between">
+        <a href="{% url 'exams:generate_tokens_page' %}" class="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md">
+            Generate More Tokens
+        </a>
+        <a href="{% url 'accounts:dashboard' %}" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-md">
+            Back to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}

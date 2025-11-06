@@ -1,0 +1,122 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Delete Topic - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex items-center mb-6">
+        <a href="{% url 'testbank:topic_list' %}" class="text-gray-500 hover:text-gray-700 mr-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+        </a>
+        <h1 class="text-2xl font-bold text-red-600">Delete Topic</h1>
+    </div>
+    
+    <div class="max-w-2xl">
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <div class="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                </svg>
+                <div>
+                    <h3 class="text-red-800 font-medium">Warning: This action cannot be undone</h3>
+                    <p class="text-red-700 text-sm mt-1">You are about to delete the topic "{{ topic.name }}"</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-gray-50 rounded-lg p-4 mb-6">
+            <h3 class="font-medium text-gray-700 mb-3">Topic Details</h3>
+            <div class="space-y-2 text-sm">
+                <div class="flex">
+                    <span class="font-medium text-gray-600 w-24">Name:</span>
+                    <span>{{ topic.name }}</span>
+                </div>
+                <div class="flex">
+                    <span class="font-medium text-gray-600 w-24">Description:</span>
+                    <span>{{ topic.description|default:"No description" }}</span>
+                </div>
+                <div class="flex">
+                    <span class="font-medium text-gray-600 w-24">Parent:</span>
+                    <span>{{ topic.parent.name|default:"Main topic" }}</span>
+                </div>
+                <div class="flex">
+                    <span class="font-medium text-gray-600 w-24">Questions:</span>
+                    <span class="{% if topic.questions.count > 0 %}text-red-600 font-medium{% endif %}">
+                        {{ topic.questions.count }} question{{ topic.questions.count|pluralize }}
+                    </span>
+                </div>
+                {% if topic.subtopics.exists %}
+                <div class="flex">
+                    <span class="font-medium text-gray-600 w-24">Subtopics:</span>
+                    <span class="text-red-600 font-medium">
+                        {{ topic.subtopics.count }} subtopic{{ topic.subtopics.count|pluralize }}
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if topic.questions.count > 0 %}
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <h3 class="text-red-800 font-medium mb-2">Cannot Delete Topic</h3>
+            <p class="text-red-700 text-sm">
+                This topic cannot be deleted because it has {{ topic.questions.count }} associated question{{ topic.questions.count|pluralize }}.
+                Please reassign or delete the questions first.
+            </p>
+            <div class="mt-3">
+                <a href="{% url 'testbank:question_list' %}?topic={{ topic.id }}" class="text-red-600 hover:text-red-800 text-sm underline">
+                    View questions using this topic
+                </a>
+            </div>
+        </div>
+        
+        <div class="flex space-x-4">
+            <a href="{% url 'testbank:topic_list' %}" class="bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 px-6 rounded">
+                Back to Topics
+            </a>
+        </div>
+        
+        {% elif topic.subtopics.exists %}
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <h3 class="text-red-800 font-medium mb-2">Cannot Delete Topic</h3>
+            <p class="text-red-700 text-sm">
+                This topic cannot be deleted because it has {{ topic.subtopics.count }} subtopic{{ topic.subtopics.count|pluralize }}.
+                Please reassign or delete the subtopics first.
+            </p>
+            <div class="mt-3">
+                <h4 class="font-medium text-red-700 mb-1">Subtopics:</h4>
+                <ul class="list-disc list-inside text-sm text-red-600">
+                    {% for subtopic in topic.subtopics.all %}
+                        <li>{{ subtopic.name }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        
+        <div class="flex space-x-4">
+            <a href="{% url 'testbank:topic_list' %}" class="bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 px-6 rounded">
+                Back to Topics
+            </a>
+        </div>
+        
+        {% else %}
+        <form method="post">
+            {% csrf_token %}
+            <div class="flex space-x-4">
+                <button type="submit" class="bg-red-500 hover:bg-red-600 text-white py-2 px-6 rounded">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Yes, Delete Topic
+                </button>
+                <a href="{% url 'testbank:topic_list' %}" class="bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 px-6 rounded">
+                    Cancel
+                </a>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

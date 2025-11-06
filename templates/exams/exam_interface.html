@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+
+{% block title %}Exam - EXAMTOS{% endblock %}
+
+{% block content %}
+<div x-data="examInterface()" class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold" x-text="exam.title">Exam Title</h1>
+        <div class="text-lg font-semibold bg-red-100 text-red-800 py-1 px-3 rounded">
+            <span x-text="timeRemaining"></span>
+        </div>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div class="lg:col-span-3">
+            <div class="mb-6 p-4 border rounded">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xl font-semibold">Question <span x-text="currentQuestion + 1"></span> of <span x-text="questions.length"></span></h2>
+                    <span class="bg-blue-100 text-blue-800 py-1 px-2 rounded text-sm" x-text="questions[currentQuestion].topic"></span>
+                </div>
+                
+                <p class="mb-4 text-lg" x-text="questions[currentQuestion].text"></p>
+                
+                <div class="space-y-2">
+                    <template x-for="(option, index) in questions[currentQuestion].options" :key="index">
+                        <div>
+                            <label class="flex items-center p-2 hover:bg-gray-50 rounded cursor-pointer">
+                                <input type="radio" :name="'question-' + currentQuestion" :value="index" class="mr-2">
+                                <span x-text="option"></span>
+                            </label>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            
+            <div class="flex justify-between">
+                <button @click="previousQuestion" :disabled="currentQuestion === 0" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded disabled:opacity-50">Previous</button>
+                <button @click="nextQuestion" :disabled="currentQuestion === questions.length - 1" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded disabled:opacity-50">Next</button>
+                <button @click="submitExam" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded">Submit Exam</button>
+            </div>
+        </div>
+        
+        <div class="lg:col-span-1">
+            <div class="border rounded p-4">
+                <h3 class="font-semibold mb-3">Questions Navigation</h3>
+                <div class="grid grid-cols-5 gap-2">
+                    <template x-for="(question, index) in questions" :key="index">
+                        <button @click="goToQuestion(index)" 
+                                class="w-8 h-8 rounded text-sm"
+                                :class="{
+                                    'bg-blue-500 text-white': index === currentQuestion,
+                                    'bg-green-100 text-green-800': question.answered,
+                                    'bg-gray-100': !question.answered
+                                }">
+                            <span x-text="index + 1"></span>
+                        </button>
+                    </template>
+                </div>
+                
+                <div class="mt-4 pt-4 border-t">
+                    <h3 class="font-semibold mb-2">Legend</h3>
+                    <div class="space-y-1 text-sm">
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-blue-500 rounded mr-2"></div>
+                            <span>Current</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-green-100 rounded mr-2"></div>
+                            <span>Answered</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-gray-100 rounded mr-2"></div>
+                            <span>Not Answered</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function examInterface() {
+    return {
+        exam: {
+            title: "Midterm Examination - Computer Science 101",
+            duration: 60 // minutes
+        },
+        timeRemaining: "60:00",
+        currentQuestion: 0,
+        questions: [
+            {
+                text: "What is the time complexity of a binary search algorithm?",
+                topic: "Algorithms",
+                options: ["O(n)", "O(log n)", "O(n log n)", "O(1)"],
+                answered: false
+            },
+            {
+                text: "Which data structure uses LIFO (Last In, First Out) principle?",
+                topic: "Data Structures",
+                options: ["Queue", "Array", "Stack", "Linked List"],
+                answered: true
+            },
+            {
+                text: "In which programming paradigm does Python primarily fall?",
+                topic: "Programming Languages",
+                options: ["Functional", "Procedural", "Object-Oriented", "Logic"],
+                answered: false
+            }
+        ],
+        nextQuestion() {
+            if (this.currentQuestion < this.questions.length - 1) {
+                this.currentQuestion++;
+            }
+        },
+        previousQuestion() {
+            if (this.currentQuestion > 0) {
+                this.currentQuestion--;
+            }
+        },
+        goToQuestion(index) {
+            this.currentQuestion = index;
+        },
+        submitExam() {
+            if (confirm("Are you sure you want to submit this exam?")) {
+                alert("Exam submitted successfully!");
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

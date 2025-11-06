@@ -1,0 +1,679 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Generate Exam - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<!-- Header Section -->
+<div class="mb-8">
+    <div class="bg-gradient-to-r from-accent-orange to-accent-red rounded-xl shadow-lg p-8 text-primary">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold mb-2">Generate New Exam</h1>
+                <p class="text-light-beige text-lg">Create comprehensive exams from your test templates</p>
+            </div>
+            <div class="hidden md:block">
+                <div class="bg-primary/10 backdrop-blur-sm rounded-lg p-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-light-beige" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="mb-6 p-4 rounded-lg border-l-4 {% if message.tags == 'error' %}bg-red-50 border-red-400 text-red-700{% else %}bg-accent-orange/10 border-accent-orange text-primary{% endif %}">
+            <div class="flex items-center">
+                {% if message.tags == 'error' %}
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% else %}
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% endif %}
+                <span class="font-medium">{{ message }}</span>
+            </div>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Main Form Card -->
+<div class="bg-white rounded-xl shadow-lg border border-accent-orange/30 overflow-hidden mb-8">
+    <div class="bg-gradient-to-r from-light-beige to-accent-orange/10 px-8 py-6 border-b border-accent-orange/20">
+        <div class="flex items-center">
+            <div class="bg-accent-orange/10 rounded-lg p-3 mr-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-semibold text-primary">Exam Configuration</h2>
+                <p class="text-gray-600 text-sm">Configure your exam settings and select a template</p>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" id="generate-exam-form" class="p-8">
+        {% csrf_token %}
+
+        <!-- Template Selection Section -->
+        <div class="mb-8">
+            <div class="bg-accent-orange/10 rounded-lg p-6 border border-accent-orange/20">
+                <div class="flex items-start">
+                    <div class="bg-accent-orange/20 rounded-lg p-2 mr-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-primary font-semibold mb-3" for="template">
+                            Select Template
+                            <span class="text-accent-red">*</span>
+                        </label>
+                        <select name="template_id" id="template" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange transition-colors bg-white">
+                            <option value="">Choose a template to generate exam from...</option>
+                            {% for template in templates %}
+                            <option value="{{ template.id }}" data-description="{{ template.description|default:'No description available' }}">
+                                {{ template.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <p class="text-sm text-gray-600 mt-2">Templates define the structure and question distribution for your exam</p>
+
+                        <!-- Template Info Display -->
+                        <div id="template-info" class="hidden mt-4 p-4 bg-white rounded-lg border border-accent-orange/20">
+                            <div class="flex items-center mb-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-accent-orange mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span class="font-medium text-primary">Template Information</span>
+                            </div>
+                            <p id="template-description" class="text-sm text-gray-600"></p>
+                        </div>
+
+                        <div class="mt-4">
+                            <button type="button" id="validate-template-btn" class="inline-flex items-center px-4 py-2 border border-accent-orange/30 rounded-lg text-sm font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 focus:outline-none focus:ring-2 focus:ring-accent-orange transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span id="validate-btn-text">Validate Template</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Details Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div>
+                <label class="block text-primary font-semibold mb-3" for="exam-title">
+                    Exam Title
+                    <span class="text-accent-red">*</span>
+                </label>
+                <div class="relative">
+                    <input type="text" name="title" id="exam-title"
+                           class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange transition-colors pl-12"
+                           placeholder="e.g., Midterm Examination - Mathematics">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a.997.997 0 01-1.414 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                        </svg>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-600 mt-2">Choose a clear, descriptive title for your exam</p>
+            </div>
+
+            <div>
+                <label class="block text-primary font-semibold mb-3" for="exam-description">
+                    Description
+                    <span class="text-gray-500 text-sm font-normal">(Optional)</span>
+                </label>
+                <textarea name="description" id="exam-description"
+                          class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange transition-colors"
+                          rows="4"
+                          placeholder="Provide additional context or instructions for this exam..."></textarea>
+                <p class="text-sm text-gray-600 mt-2">Add any special instructions or context for students</p>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center justify-between pt-6 border-t border-gray-200">
+            <div class="text-sm text-gray-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                All fields marked with <span class="text-accent-red">*</span> are required
+            </div>
+            <div class="flex space-x-4">
+                <button type="button" onclick="window.history.back()"
+                        class="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="px-8 py-3 bg-gradient-to-r from-accent-orange to-accent-red text-primary font-semibold rounded-lg hover:from-accent-red hover:to-accent-orange focus:outline-none focus:ring-2 focus:ring-accent-orange transform hover:scale-105 transition-all duration-200 shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                    Generate Exam
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+<!-- Validation Result -->
+<div id="validation-result" class="hidden mb-8"></div>
+
+<!-- Recently Generated Exams -->
+<div class="bg-white rounded-xl shadow-lg border border-accent-orange/30 overflow-hidden">
+    <div class="bg-gradient-to-r from-light-beige to-accent-orange/10 px-8 py-6 border-b border-accent-orange/20">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                <div class="bg-accent-orange/10 rounded-lg p-3 mr-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-semibold text-primary">Recently Generated Exams</h2>
+                    <p class="text-gray-600 text-sm">Manage your recently created exams</p>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-2xl font-bold text-accent-orange">{{ recent_exams|length }}</div>
+                <div class="text-sm text-gray-500">Total Exams</div>
+            </div>
+        </div>
+    </div>
+
+    {% if recent_exams %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-light-beige">
+                    <tr>
+                        <th class="px-8 py-4 text-left text-xs font-medium text-primary uppercase tracking-wider">Exam Details</th>
+                        <th class="px-8 py-4 text-left text-xs font-medium text-primary uppercase tracking-wider">Template</th>
+                        <th class="px-8 py-4 text-left text-xs font-medium text-primary uppercase tracking-wider">Topic Distribution</th>
+                        <th class="px-8 py-4 text-left text-xs font-medium text-primary uppercase tracking-wider">Created</th>
+                        <th class="px-8 py-4 text-left text-xs font-medium text-primary uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for exam in recent_exams %}
+                    <tr class="hover:bg-light-beige/50 transition-colors">
+                        <td class="px-8 py-6">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-10 w-10">
+                                    <div class="h-10 w-10 rounded-lg bg-accent-orange/10 flex items-center justify-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div class="ml-4">
+                                    <div class="text-sm font-medium text-primary">{{ exam.title }}</div>
+                                    {% if exam.description %}
+                                        <div class="text-sm text-gray-500">{{ exam.description|truncatewords:10 }}</div>
+                                    {% else %}
+                                        <div class="text-sm text-gray-400 italic">No description</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-8 py-6">
+                            <div class="flex items-center">
+                                <div class="bg-accent-orange/10 rounded-lg p-2 mr-3">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-medium text-primary">{{ exam.template.name }}</div>
+                                    <div class="text-xs text-gray-500">{{ exam.template.specification_cells.count }} cells</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-8 py-6">
+                            {% if exam.topic_stats %}
+                                <div class="space-y-2">
+                                    {% for topic_name, stats in exam.topic_stats.items|slice:":3" %}
+                                    <div class="flex items-center">
+                                        <div class="w-24 text-xs text-gray-600 truncate" title="{{ topic_name }}">{{ topic_name }}</div>
+                                        <div class="flex-1 ml-2">
+                                            <div class="w-full bg-gray-200 rounded-full h-1.5">
+                                                <div class="bg-accent-orange h-1.5 rounded-full" style="width: {{ stats.percentage }}%"></div>
+                                            </div>
+                                        </div>
+                                        <div class="w-10 text-xs text-gray-900 font-medium text-right">{{ stats.percentage }}%</div>
+                                    </div>
+                                    {% endfor %}
+                                    {% if exam.topic_stats|length > 3 %}
+                                    <div class="text-xs text-gray-500 mt-1">+{{ exam.topic_stats|length|add:"-3" }} more topics</div>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <div class="text-xs text-gray-500">No topic data</div>
+                            {% endif %}
+                        </td>
+                        <td class="px-8 py-6">
+                            <div class="text-sm text-primary">{{ exam.created_at|date:"M d, Y" }}</div>
+                            <div class="text-xs text-gray-500">{{ exam.created_at|date:"H:i" }}</div>
+                        </td>
+                        <td class="px-8 py-6">
+                            <div class="flex items-center space-x-2">
+                                <!-- Compact primary actions (icon + tooltip) -->
+                                <a href="{% url 'exams:all_exam_submissions' exam.id %}"
+                                   class="inline-flex items-center px-3 py-1.5 border border-accent-orange/30 rounded-md text-xs font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors"
+                                   title="View submissions" aria-label="Submissions">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <span class="hidden sm:inline">Submissions</span>
+                                </a>
+
+                                <a href="{% url 'exams:generate_tokens_page' %}?exam_id={{ exam.id }}"
+                                   class="inline-flex items-center px-3 py-1.5 border border-accent-orange/30 rounded-md text-xs font-medium text-accent-orange bg-accent-orange/10 hover:bg-accent-orange/20 transition-colors"
+                                   title="Generate tokens" aria-label="Tokens">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                                    </svg>
+                                    <span class="hidden sm:inline">Tokens</span>
+                                </a>
+
+                                <!-- Three-dot menu for secondary actions -->
+                                <div class="relative actions-dropdown">
+                                    <button type="button" class="actions-dropdown-toggle inline-flex items-center justify-center h-8 w-8 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-gray-600" title="More actions" aria-haspopup="true" aria-expanded="false" aria-label="More actions">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                                            <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM18 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                        </svg>
+                                    </button>
+
+                                    <div class="actions-dropdown-menu hidden absolute right-0 mt-2 w-44 bg-white border border-gray-200 rounded-md shadow-lg z-20">
+                                        <a href="{% url 'exams:print_exam_pdf' exam.id %}"
+                                           class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50" title="Download Printable PDF">Print PDF</a>
+                                        <a href="{% url 'exams:print_answer_key_pdf' exam.id %}"
+                                           class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50" title="Download Answer Key PDF">Answer Key</a>
+                                        <a href="{% url 'exams:view_answer_key' exam.id %}"
+                                           class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50" title="View Answer Key">View</a>
+                                        <button data-exam-id="{{ exam.id }}" data-exam-title="{{ exam.title|escapejs }}"
+                                                class="delete-exam-btn block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50" title="Delete exam">Delete</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="text-center py-12">
+            <div class="mx-auto h-24 w-24 text-gray-400 mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-medium text-primary mb-2">No exams generated yet</h3>
+            <p class="text-gray-500 mb-6">Create your first exam using the form above</p>
+            <div class="space-y-2">
+                <p class="text-sm text-gray-600">Need help getting started?</p>
+                <a href="{% url 'testspecs:template_list' %}" class="text-blue-600 hover:text-blue-500 text-sm font-medium">
+                    Create a template first →
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const templateSelect = document.getElementById('template');
+    const templateInfo = document.getElementById('template-info');
+    const templateDescription = document.getElementById('template-description');
+    const generateForm = document.getElementById('generate-exam-form');
+    const validateBtn = document.getElementById('validate-template-btn');
+
+    // Template selection handler
+    templateSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+
+        if (this.value) {
+            const description = selectedOption.getAttribute('data-description');
+            templateDescription.textContent = description;
+            templateInfo.classList.remove('hidden');
+            validateBtn.disabled = false;
+        } else {
+            templateInfo.classList.add('hidden');
+            validateBtn.disabled = true;
+        }
+    });
+
+    // Add event listeners to delete buttons
+    document.querySelectorAll('.delete-exam-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const examId = this.dataset.examId;
+            const examTitle = this.dataset.examTitle;
+            confirmDeleteExam(examId, examTitle);
+        });
+    });
+
+    // Dropdown toggle for compact actions
+    document.querySelectorAll('.actions-dropdown-toggle').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const menu = this.parentElement.querySelector('.actions-dropdown-menu');
+            if (menu) {
+                menu.classList.toggle('hidden');
+                const expanded = !menu.classList.contains('hidden');
+                this.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            }
+        });
+    });
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', function() {
+        document.querySelectorAll('.actions-dropdown-menu').forEach(menu => {
+            if (!menu.classList.contains('hidden')) menu.classList.add('hidden');
+        });
+    });
+
+    // Prevent menu clicks from closing immediately
+    document.querySelectorAll('.actions-dropdown-menu').forEach(menu => {
+        menu.addEventListener('click', function(e) { e.stopPropagation(); });
+    });
+
+    // Form submission handler
+    generateForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const templateId = templateSelect.value;
+        const title = document.getElementById('exam-title').value.trim();
+
+        if (!templateId) {
+            showAlert('Please select a template to generate the exam from', 'error');
+            templateSelect.focus();
+            return;
+        }
+
+        if (!title) {
+            showAlert('Please enter a title for your exam', 'error');
+            document.getElementById('exam-title').focus();
+            return;
+        }
+
+        // Show loading state
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Generating Exam...
+        `;
+        submitBtn.disabled = true;
+
+        // Submit the form
+        this.submit();
+    });
+
+    // Validate template handler
+    validateBtn.addEventListener('click', function() {
+        const templateId = templateSelect.value;
+
+        if (!templateId) {
+            showAlert('Please select a template first', 'error');
+            templateSelect.focus();
+            return;
+        }
+
+        // Show loading state
+        const originalText = this.innerHTML;
+        this.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-blue-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span id="validate-btn-text">Validating...</span>
+        `;
+        this.disabled = true;
+
+        // Make AJAX request to validate template
+        fetch('{% url "exams:validate_template_for_generation" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                template_id: templateId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            this.innerHTML = originalText;
+            this.disabled = false;
+
+            if (data.error) {
+                showAlert(data.error, 'error');
+                return;
+            }
+
+            displayValidationResult(data);
+        })
+        .catch(error => {
+            this.innerHTML = originalText;
+            this.disabled = false;
+            showAlert('Error validating template: ' + error.message, 'error');
+        });
+    });
+});
+
+function displayValidationResult(data) {
+    const resultDiv = document.getElementById('validation-result');
+    resultDiv.classList.remove('hidden');
+
+    if (data.valid) {
+        resultDiv.className = 'mb-8 p-6 rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 shadow-sm';
+        resultDiv.innerHTML = `
+            <div class="flex items-center">
+                <div class="bg-green-100 rounded-lg p-2 mr-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-green-900 mb-1">Template Validation Successful!</h3>
+                    <p class="text-green-700">All required questions are available in the question bank. You can proceed with exam generation.</p>
+                </div>
+            </div>
+        `;
+    } else {
+        let resultsHtml = '<div class="mt-4"><h4 class="font-semibold text-red-900 mb-3">Validation Details:</h4><div class="space-y-2">';
+        data.validation_results.forEach(result => {
+            const statusClass = result.status === 'sufficient' ? 'text-green-700 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200';
+            const statusIcon = result.status === 'sufficient' ?
+                '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>' :
+                '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>';
+            resultsHtml += `
+                <div class="flex items-center p-3 rounded-lg border ${statusClass}">
+                    ${statusIcon}
+                    <div class="ml-3">
+                        <div class="font-medium">${result.topic} - ${result.bloom_level}</div>
+                        <div class="text-sm">Required: ${result.required}, Available: ${result.available}</div>
+                    </div>
+                </div>
+            `;
+        });
+        resultsHtml += '</div></div>';
+
+        resultDiv.className = 'mb-8 p-6 rounded-xl bg-gradient-to-r from-red-50 to-pink-50 border border-red-200 shadow-sm';
+        resultDiv.innerHTML = `
+            <div class="flex items-start">
+                <div class="bg-red-100 rounded-lg p-2 mr-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-lg font-semibold text-red-900 mb-1">Template Validation Failed</h3>
+                    <p class="text-red-700 mb-2">Some required questions are not available in the question bank. Please add more questions or modify the template.</p>
+                    ${resultsHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    // Add topic percentage information if available
+    if (data.topic_stats) {
+        let topicStatsHtml = '<div class="mt-6 pt-4 border-t border-gray-200"><h4 class="font-semibold text-gray-900 mb-3">Topic Distribution:</h4><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">';
+        
+        // Sort topics by percentage (descending)
+        const sortedTopics = Object.entries(data.topic_stats).sort((a, b) => b[1].percentage - a[1].percentage);
+        
+        sortedTopics.forEach(([topicName, stats]) => {
+            const percentage = stats.percentage;
+            const barWidth = Math.min(percentage, 100); // Cap at 100% for display
+            
+            topicStatsHtml += `
+                <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+                    <div class="flex justify-between items-center mb-2">
+                        <h5 class="font-medium text-gray-900">${topicName}</h5>
+                        <span class="text-sm font-semibold text-accent-orange">${percentage}%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2 mb-2">
+                        <div class="bg-accent-orange h-2 rounded-full" style="width: ${barWidth}%"></div>
+                    </div>
+                    <div class="text-xs text-gray-600">
+                        <span class="font-medium">${stats.required}</span> questions required 
+                        (<span class="font-medium">${stats.available}</span> available)
+                    </div>
+                </div>
+            `;
+        });
+        
+        topicStatsHtml += '</div></div>';
+        
+        // Append to the validation result
+        resultDiv.innerHTML += topicStatsHtml;
+    }
+
+    // Smooth scroll to validation result
+    resultDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function showAlert(message, type) {
+    // Remove existing alerts
+    const existingAlerts = document.querySelectorAll('.alert-message');
+    existingAlerts.forEach(alert => alert.remove());
+
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert-message mb-6 p-4 rounded-lg border-l-4 ${type === 'success' ? 'bg-green-50 border-green-400 text-green-700' : 'bg-red-50 border-red-400 text-red-700'}`;
+    alertDiv.innerHTML = `
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                ${type === 'success' ?
+                    '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' :
+                    '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>'
+                }
+                <span class="font-medium">${message}</span>
+            </div>
+            <button onclick="this.parentElement.parentElement.remove()" class="text-gray-400 hover:text-gray-600">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    `;
+
+    // Insert alert at the top of the content
+    const content = document.querySelector('[data-content="dashboard"]') || document.body;
+    content.insertBefore(alertDiv, content.firstChild);
+
+    // Auto-remove alert after 5 seconds
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.remove();
+        }
+    }, 5000);
+
+    // Smooth scroll to alert
+    alertDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function confirmDeleteExam(examId, examTitle) {
+    // First attempt to delete normally
+    if (confirm(`Are you sure you want to delete the exam "${examTitle}"? This action cannot be undone and will also delete all related tokens and exam questions.`)) {
+        submitDeleteForm(examId, false);
+    }
+}
+
+function confirmForceDeleteExam(examId, examTitle) {
+    // Force delete with additional confirmation
+    const message = `WARNING: This will permanently delete the exam "${examTitle}" and ALL student attempts/submissions!
+
+This action cannot be undone and will result in loss of student data.
+
+Are you absolutely sure you want to proceed?`;
+    if (confirm(message)) {
+        submitDeleteForm(examId, true);
+    }
+}
+
+function submitDeleteForm(examId, forceDelete = false) {
+    // Show loading state
+    const deleteButtons = document.querySelectorAll(`button[onclick*="confirmDeleteExam"]`);
+    let deleteButton = null;
+    
+    // Find the correct delete button
+    deleteButtons.forEach(btn => {
+        if (btn.onclick && btn.onclick.toString().includes(examId)) {
+            deleteButton = btn;
+        }
+    });
+    
+    if (deleteButton) {
+        deleteButton.disabled = true;
+        deleteButton.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            ${forceDelete ? 'Force Deleting...' : 'Deleting...'}
+        `;
+    }
+    
+    // Create form and submit
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/exams/delete/${examId}/`;
+    
+    // Add CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const csrfInput = document.createElement('input');
+    csrfInput.type = 'hidden';
+    csrfInput.name = 'csrfmiddlewaretoken';
+    csrfInput.value = csrfToken;
+    form.appendChild(csrfInput);
+    
+    // Add force delete parameter if needed
+    if (forceDelete) {
+        const forceDeleteInput = document.createElement('input');
+        forceDeleteInput.type = 'hidden';
+        forceDeleteInput.name = 'force_delete';
+        forceDeleteInput.value = 'true';
+        form.appendChild(forceDeleteInput);
+    }
+    
+    // Add to document and submit
+    document.body.appendChild(form);
+    form.submit();
+}
+</script>
+{% endblock %}

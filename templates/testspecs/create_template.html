@@ -1,0 +1,229 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Create Template - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<!-- Header Section -->
+<div class="mb-8">
+    <div class="bg-gradient-to-r from-accent-orange to-accent-red rounded-xl shadow-lg p-8 text-primary">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold mb-2">Create Exam Template</h1>
+                <p class="text-light-beige text-lg">Design the structure and specifications for your exams</p>
+            </div>
+            <div class="hidden md:block">
+                <div class="bg-primary/10 backdrop-blur-sm rounded-lg p-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-light-beige" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="mb-6 p-4 rounded-lg border-l-4 {% if message.tags == 'error' %}bg-red-50 border-red-400 text-red-700{% else %}bg-accent-orange/10 border-accent-orange text-primary{% endif %}">
+            <div class="flex items-center">
+                {% if message.tags == 'error' %}
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% else %}
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% endif %}
+                <span class="font-medium">{{ message }}</span>
+            </div>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Main Form Card -->
+<div class="bg-white rounded-xl shadow-lg border border-accent-orange/30 overflow-hidden">
+    <div class="bg-gradient-to-r from-light-beige to-accent-orange/10 px-8 py-6 border-b border-accent-orange/20">
+        <div class="flex items-center">
+            <div class="bg-accent-orange/10 rounded-lg p-3 mr-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-semibold text-primary">Template Information</h2>
+                <p class="text-gray-600 text-sm">Provide basic information about your exam template</p>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" class="p-8" id="create-template-form">
+        {% csrf_token %}
+
+        <!-- Template Name -->
+        <div class="mb-8">
+            <label class="block text-primary font-semibold mb-3" for="{{ form.name.id_for_label }}">
+                Template Name
+                <span class="text-accent-red">*</span>
+            </label>
+            <div class="relative">
+                <input type="text" name="name" id="{{ form.name.id_for_label }}"
+                       class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange transition-colors pl-12"
+                       placeholder="e.g., Mathematics Midterm Template"
+                       value="{{ form.name.value|default:'' }}">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a.997.997 0 01-1.414 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                    </svg>
+                </div>
+            </div>
+            {% if form.name.errors %}
+                <p class="text-accent-red text-sm mt-2 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {{ form.name.errors.0 }}
+                </p>
+            {% else %}
+                <p class="text-sm text-gray-600 mt-2">Choose a descriptive name that clearly identifies this template</p>
+            {% endif %}
+        </div>
+
+        <!-- Template Description -->
+        <div class="mb-8">
+            <label class="block text-primary font-semibold mb-3" for="{{ form.description.id_for_label }}">
+                Description
+                <span class="text-gray-500 text-sm font-normal">(Optional)</span>
+            </label>
+            <textarea name="description" id="{{ form.description.id_for_label }}" rows="4"
+                      class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-orange focus:border-accent-orange transition-colors"
+                      placeholder="Describe the purpose and scope of this template...">{{ form.description.value|default:'' }}</textarea>
+            {% if form.description.errors %}
+                <p class="text-accent-red text-sm mt-2 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {{ form.description.errors.0 }}
+                </p>
+            {% else %}
+                <p class="text-sm text-gray-600 mt-2">Provide additional context about this template's purpose and usage</p>
+            {% endif %}
+        </div>
+
+        <!-- Information Box -->
+        <div class="mb-8 p-6 bg-accent-orange/10 border border-accent-orange/20 rounded-lg">
+            <div class="flex items-start">
+                <div class="bg-accent-orange/20 rounded-lg p-2 mr-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-primary mb-2">What happens next?</h3>
+                    <ul class="text-sm text-primary space-y-1">
+                        <li>• After creating the template, you'll be able to add specification cells</li>
+                        <li>• Each cell defines question requirements (topic, Bloom's level, quantity)</li>
+                        <li>• Once configured, you can validate and use the template to generate exams</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center justify-between pt-6 border-t border-gray-200">
+            <div class="text-sm text-gray-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                All fields marked with <span class="text-accent-red">*</span> are required
+            </div>
+            <div class="flex space-x-4">
+                <a href="{% url 'testspecs:template_list' %}"
+                   class="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-8 py-3 bg-gradient-to-r from-accent-orange to-accent-red text-primary font-semibold rounded-lg hover:from-accent-red hover:to-accent-orange focus:outline-none focus:ring-2 focus:ring-accent-orange transform hover:scale-105 transition-all duration-200 shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Create Template
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('create-template-form');
+    const nameInput = document.querySelector('input[name="name"]');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    // Form validation
+    form.addEventListener('submit', function(e) {
+        const name = nameInput.value.trim();
+
+        if (!name) {
+            e.preventDefault();
+            nameInput.focus();
+            showAlert('Please enter a template name', 'error');
+            return;
+        }
+
+        // Show loading state
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Creating Template...
+        `;
+        submitBtn.disabled = true;
+    });
+
+    // Real-time validation feedback
+    nameInput.addEventListener('input', function() {
+        const value = this.value.trim();
+        const errorElement = this.parentNode.parentNode.querySelector('.text-accent-red');
+
+        if (value.length > 0) {
+            this.classList.remove('border-red-300');
+            this.classList.add('border-accent-orange');
+            if (errorElement && !errorElement.textContent.includes('This field is required')) {
+                errorElement.style.display = 'none';
+            }
+        } else {
+            this.classList.remove('border-accent-orange');
+            this.classList.add('border-gray-300');
+        }
+    });
+
+    function showAlert(message, type) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `mb-6 p-4 rounded-lg border-l-4 ${type === 'success' ? 'bg-accent-orange/10 border-accent-orange text-primary' : 'bg-red-50 border-red-400 text-red-700'}`;
+        alertDiv.innerHTML = `
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    ${type === 'success' ?
+                        '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-accent-orange" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' :
+                        '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>'
+                    }
+                    <span class="font-medium">${message}</span>
+                </div>
+                <button onclick="this.parentElement.parentElement.remove()" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        `;
+
+        form.parentNode.insertBefore(alertDiv, form);
+        setTimeout(() => alertDiv.remove(), 5000);
+    }
+});
+</script>
+{% endblock %}

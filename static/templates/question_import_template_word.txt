@@ -1,0 +1,49 @@
+EXAMTOS Question Import Template - Word Document Format
+
+Instructions:
+- Number your questions clearly (1., 2., 3., etc.)
+- For multiple choice, use A., B., C., D., etc.
+- Mark correct answers with * or ✓
+- Keep formatting simple and consistent
+
+Sample Questions:
+
+1. What is the capital of France?
+A. London
+B. Paris ✓
+C. Berlin
+D. Madrid
+
+2. Calculate 2 + 2.
+A. 3
+B. 4 *
+C. 5
+D. 6
+
+3. True or False: The sun is a star.
+
+4. Explain the process of photosynthesis in your own words.
+
+5. Which programming language is known for its simplicity and readability?
+A. C++
+B. Assembly
+C. Python ✓
+D. Machine Code
+
+6. The Earth is flat. (True/False)
+
+7. Describe three advantages of renewable energy sources.
+
+8. What is 5 × 7?
+A. 30
+B. 32
+C. 35 *
+D. 40
+
+Instructions for formatting:
+- Questions should be numbered consecutively
+- Multiple choice options should use letters (A, B, C, D, etc.)
+- Mark correct answers with asterisk (*) or checkmark (✓)
+- True/False questions should include "True/False" or "(T/F)" in the text
+- Short answer and long answer questions don't need answer choices
+- Keep each question on a separate line or paragraph

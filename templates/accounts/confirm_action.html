@@ -1,0 +1,15 @@
+{% extends 'accounts/admin_base.html' %}
+
+{% block title %}Confirm {{ action|capfirst }} - EXAMTOS{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto mt-12">
+    <h2 class="text-xl font-bold mb-4">Confirm {{ action|capfirst }}</h2>
+    <p class="mb-6">Are you sure you want to {{ action }} the user <strong>{{ object.username }}</strong>?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded mr-2">Yes</button>
+        <a href="{% url 'accounts:pending_registrations' %}" class="px-4 py-2 bg-gray-200 rounded">Cancel</a>
+    </form>
+</div>
+{% endblock %}

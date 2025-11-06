@@ -1,0 +1,260 @@
+{% extends 'accounts/student_base.html' %}
+
+{% block title %}Performance - EXAMTOS{% endblock %}
+
+{% block student_content %}
+<style>
+    .dashboard-card {
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+    }
+    .dashboard-card:hover {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    .dashboard-card-header {
+        padding: 1.5rem 1.5rem 1rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .dashboard-card-body {
+        padding: 1.5rem;
+    }
+    .stats-card {
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        padding: 1.5rem;
+        transition: all 0.3s ease;
+    }
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    .stats-card-icon {
+        width: 3rem;
+        height: 3rem;
+        border-radius: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1rem;
+    }
+    .stats-card-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--primary-dark);
+        margin-bottom: 0.25rem;
+    }
+    .stats-card-label {
+        font-size: 0.875rem;
+        color: #6b7280;
+    }
+</style>
+
+<!-- Header Section -->
+<div class="mb-8">
+    <div class="dashboard-card">
+        <div class="dashboard-card-body">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                <div class="mb-4 lg:mb-0">
+                    <h1 class="text-3xl font-bold text-primary mb-2">Performance Analytics</h1>
+                    <p class="text-gray-600">Track your exam performance and identify areas for improvement</p>
+                </div>
+                <div class="flex items-center justify-center w-12 h-12 bg-light-beige rounded-lg">
+                    <svg class="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Performance Overview Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Total Attempts -->
+    <div class="stats-card">
+        <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+        </div>
+        <div class="stats-card-value">{{ total_attempts }}</div>
+        <div class="stats-card-label">Total Attempts</div>
+    </div>
+
+    <!-- Average Score -->
+    <div class="stats-card">
+        <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+        </div>
+        <div class="stats-card-value">{{ average_score }}%</div>
+        <div class="stats-card-label">Average Score</div>
+    </div>
+
+    <!-- Highest Score -->
+    <div class="stats-card">
+        <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3l7 7 7-7M5 21l7-7 7 7" />
+            </svg>
+        </div>
+        <div class="stats-card-value">{{ highest_score }}%</div>
+        <div class="stats-card-label">Highest Score</div>
+    </div>
+
+    <!-- Graded Exams -->
+    <div class="stats-card">
+        <div class="stats-card-icon" style="background: var(--light-beige); color: var(--primary-dark);">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        </div>
+        <div class="stats-card-value">{{ graded_count }}</div>
+        <div class="stats-card-label">Graded Exams</div>
+    </div>
+</div>
+
+<!-- Performance by Topic -->
+{% if topic_averages %}
+<div class="dashboard-card mb-8">
+    <div class="dashboard-card-header">
+        <div class="flex items-center">
+            <div class="flex items-center justify-center w-10 h-10 bg-light-beige rounded-lg mr-3">
+                <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-semibold text-primary">Performance by Topic</h2>
+                <p class="text-sm text-gray-600 mt-1">Your average scores across different subjects</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="dashboard-card-body">
+        <div class="space-y-4">
+            {% for topic, average in topic_averages.items %}
+            <div class="flex items-center justify-between p-4 bg-light-beige rounded-lg">
+                <div class="flex-1">
+                    <h3 class="font-medium text-primary">{{ topic }}</h3>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="w-32 bg-gray-200 rounded-full h-2">
+                        <div class="bg-gradient-to-r from-accent-orange to-accent-red h-2 rounded-full" 
+                             style="--performance-width: {{ average }}%; width: var(--performance-width);"></div>
+                    </div>
+                    <div class="text-lg font-semibold text-primary w-12 text-right">{{ average|floatformat:1 }}%</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Performance -->
+<div class="dashboard-card">
+    <div class="dashboard-card-header">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                <div class="flex items-center justify-center w-10 h-10 bg-light-beige rounded-lg mr-3">
+                    <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-semibold text-primary">Recent Performance</h2>
+                    <p class="text-sm text-gray-600 mt-1">Your latest exam attempts and scores</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% if recent_attempts %}
+        <div class="divide-y divide-gray-200">
+            {% for attempt in recent_attempts %}
+            <div class="p-6 hover:bg-light-beige transition-colors">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-primary mb-2">{{ attempt.exam.title }}</h3>
+                        <div class="flex items-center space-x-6 text-sm text-gray-500">
+                            <div class="flex items-center">
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3a2 2 0 012-2h8a2 2 0 012 2v4m-4 8V9a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2z" />
+                                </svg>
+                                {{ attempt.completed_at|date:"M d, Y H:i" }}
+                            </div>
+                            <div class="flex items-center">
+                                {% if attempt.is_graded %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-orange text-primary">
+                                        <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" clip-rule="evenodd"></path>
+                                        </svg>
+                                        Graded
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-light-beige text-primary">
+                                        <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" clip-rule="evenodd"></path>
+                                        </svg>
+                                        Pending
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ml-6 flex items-center space-x-4">
+                        {% if attempt.is_graded and attempt.score is not None %}
+                            <div class="text-right">
+                                <div class="text-2xl font-bold {% if attempt.score >= 80 %}text-primary{% elif attempt.score >= 60 %}text-accent-orange{% else %}text-accent-red{% endif %}">
+                                    {{ attempt.score }}%
+                                </div>
+                                <div class="text-sm text-gray-500">Score</div>
+                            </div>
+                        {% else %}
+                            <div class="text-right">
+                                <div class="text-lg text-gray-400">-</div>
+                                <div class="text-sm text-gray-500">Pending</div>
+                            </div>
+                        {% endif %}
+                        <a href="{% url 'exams:exam_results' attempt.id %}" 
+                           class="btn-secondary inline-flex items-center px-3 py-2 rounded-lg text-sm">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                            View
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-16">
+            <div class="mx-auto h-24 w-24 text-gray-400 mb-6">
+                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+            </div>
+            <h3 class="text-xl font-medium text-gray-900 mb-2">No performance data yet</h3>
+            <p class="text-gray-500 mb-8 max-w-md mx-auto">
+                Complete some exams to see your performance analytics and track your progress.
+            </p>
+            <a href="{% url 'exams:student_exams' %}" 
+               class="btn-primary inline-flex items-center px-6 py-3 rounded-lg">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                View Available Exams
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,262 @@
+{% extends 'accounts/student_base.html' %}
+
+{% block title %}My Tokens - EXAMTOS{% endblock %}
+
+{% block student_content %}
+<style>
+    .dashboard-card {
+        background-color: white;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+    }
+    .dashboard-card:hover {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    .dashboard-card-header {
+        padding: 1.5rem 1.5rem 1rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .dashboard-card-body {
+        padding: 1.5rem;
+    }
+</style>
+
+<!-- Header Section -->
+<div class="mb-8">
+    <div class="dashboard-card">
+        <div class="dashboard-card-body">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+                <div class="mb-4 lg:mb-0">
+                    <h1 class="text-3xl font-bold text-primary mb-2">My Exam Tokens</h1>
+                    <p class="text-gray-600">View your exam access tokens and their status</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <a href="{% url 'exams:enter_token' %}"
+                       class="btn-primary inline-flex items-center justify-center px-4 py-2 rounded-lg">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                        </svg>
+                        Enter Token
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="mb-6 p-4 rounded-lg border-l-4 {% if message.tags == 'error' %}bg-red-50 border-red-400 text-red-700{% else %}bg-green-50 border-green-400 text-green-700{% endif %}">
+            <div class="flex items-center">
+                {% if message.tags == 'error' %}
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% else %}
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                {% endif %}
+                <span class="font-medium">{{ message }}</span>
+            </div>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Tokens Section -->
+{% if exam_tokens %}
+    {% for exam, tokens in exam_tokens %}
+    <div class="dashboard-card mb-6">
+        <!-- Exam Header -->
+        <div class="dashboard-card-header">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    <div class="flex items-center justify-center w-10 h-10 bg-light-beige rounded-lg mr-3">
+                        <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-semibold text-primary">{{ exam.title }}</h2>
+                        <p class="text-sm text-gray-600">Created by {{ exam.created_by.get_full_name|default:exam.created_by.username }}</p>
+                        {% if exam.description %}
+                            <p class="text-gray-500 text-sm mt-1">{{ exam.description|truncatewords:15 }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-2xl font-bold text-primary">{{ tokens|length }}</div>
+                    <div class="text-sm text-gray-500">Token{{ tokens|length|pluralize }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tokens List -->
+        <div class="divide-y divide-gray-200">
+            {% for token in tokens %}
+            <div class="p-6 hover:bg-light-beige transition-colors">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <!-- Token Display -->
+                                <div class="flex items-center space-x-4 mb-3">
+                                    <div class="bg-light-beige rounded-lg px-3 py-2 font-mono text-sm">
+                                        <span class="text-primary">{{ token.token }}</span>
+                                    </div>
+                                    <button onclick="copyToClipboard('{{ token.token }}', this)" 
+                                            class="inline-flex items-center px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-orange transition-colors">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                        </svg>
+                                        Copy
+                                    </button>
+                                </div>
+
+                                <!-- Token Details -->
+                                <div class="flex items-center space-x-6 text-sm text-gray-500 mb-3">
+                                    <div class="flex items-center">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3a2 2 0 012-2h8a2 2 0 012 2v4m-4 8V9a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2z" />
+                                        </svg>
+                                        Created: {{ token.created_at|date:"M d, Y H:i" }}
+                                    </div>
+                                    <div class="flex items-center">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Expires: {{ token.expires_at|date:"M d, Y H:i" }}
+                                    </div>
+                                </div>
+
+                                <!-- Token Status -->
+                                <div class="flex items-center space-x-2">
+                                    {% if token.expires_at < now %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-red text-primary">
+                                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" clip-rule="evenodd"></path>
+                                            </svg>
+                                            Expired
+                                        </span>
+                                    {% elif token.is_used %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-light-beige text-primary">
+                                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" clip-rule="evenodd"></path>
+                                            </svg>
+                                            Used
+                                        </span>
+                                    {% else %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-orange text-primary">
+                                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" clip-rule="evenodd"></path>
+                                            </svg>
+                                            Active
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="ml-6">
+                                {% if not token.is_used and token.expires_at >= now %}
+                                    <a href="{% url 'exams:access_exam' token=token.token %}"
+                                       class="btn-primary inline-flex items-center px-4 py-2 rounded-lg">
+                                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                        </svg>
+                                        Use Token
+                                    </a>
+                                {% else %}
+                                    <span class="inline-flex items-center px-4 py-2 bg-gray-300 text-gray-600 font-medium rounded-lg cursor-not-allowed">
+                                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728L5.636 5.636m12.728 12.728L18.364 5.636M5.636 18.364l12.728-12.728" />
+                                        </svg>
+                                        Unavailable
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <!-- No Tokens Section -->
+    <div class="dashboard-card">
+        <div class="text-center py-16">
+            <div class="mx-auto h-24 w-24 text-gray-400 mb-6">
+                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                </svg>
+            </div>
+            <h3 class="text-xl font-medium text-gray-900 mb-2">No exam tokens found</h3>
+            <p class="text-gray-500 mb-8 max-w-md mx-auto">
+                You don't have any exam tokens yet. Your instructor will generate tokens for you to access exams.
+            </p>
+            <div class="space-y-4">
+                <a href="{% url 'exams:enter_token' %}"
+                   class="btn-primary inline-flex items-center px-6 py-3 rounded-lg">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z" />
+                    </svg>
+                    Enter Exam Token
+                </a>
+                <div class="text-center">
+                    <a href="{% url 'exams:student_exams' %}" class="text-accent-orange hover:text-accent-red font-medium">
+                        View Available Exams
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<!-- Copy to Clipboard JavaScript -->
+<script>
+function copyToClipboard(text, button) {
+    navigator.clipboard.writeText(text).then(function() {
+        // Store original content
+        const originalContent = button.innerHTML;
+        
+        // Change button content to show success
+        button.innerHTML = `
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Copied!
+        `;
+        button.classList.remove('text-gray-700', 'bg-white', 'hover:bg-gray-50');
+        button.classList.add('text-primary', 'bg-light-beige', 'hover:bg-accent-orange');
+        
+        // Restore original content after 2 seconds
+        setTimeout(function() {
+            button.innerHTML = originalContent;
+            button.classList.remove('text-primary', 'bg-light-beige', 'hover:bg-accent-orange');
+            button.classList.add('text-gray-700', 'bg-white', 'hover:bg-gray-50');
+        }, 2000);
+    }).catch(function(err) {
+        console.error('Failed to copy text: ', err);
+        // Fallback: show error message
+        const originalContent = button.innerHTML;
+        button.innerHTML = `
+            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Error
+        `;
+        button.classList.remove('text-gray-700', 'bg-white', 'hover:bg-gray-50');
+        button.classList.add('text-accent-red', 'bg-light-beige', 'hover:bg-accent-orange');
+        
+        setTimeout(function() {
+            button.innerHTML = originalContent;
+            button.classList.remove('text-accent-red', 'bg-light-beige', 'hover:bg-accent-orange');
+            button.classList.add('text-gray-700', 'bg-white', 'hover:bg-gray-50');
+        }, 2000);
+    });
+}
+</script>
+{% endblock %}

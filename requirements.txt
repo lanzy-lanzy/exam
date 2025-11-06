@@ -1,0 +1,18 @@
+# Django and core dependencies
+Django>=4.2,<5.0
+Pillow>=9.0.0
+
+# PDF and Report Generation
+reportlab>=3.6.0
+matplotlib>=3.5.0
+numpy>=1.21.0
+
+# File processing dependencies for question import
+python-docx>=0.8.11  # For Word document parsing
+PyPDF2>=3.0.0       # For PDF document parsing
+openpyxl>=3.1.0     # For Excel file support (optional)
+pandas>=1.5.0       # For data processing and CSV handling
+
+# Additional utilities
+python-magic>=0.4.27  # For file type detection
+chardet>=5.0.0        # For character encoding detection

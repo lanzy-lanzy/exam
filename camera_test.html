@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang=\"en\">
+<head>
+    <meta charset=\"UTF-8\">
+    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
+    <title>Camera Proctoring Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .camera-section {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .video-container {
+            position: relative;
+            width: 320px;
+            height: 240px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        .status-panel {
+            flex: 1;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .status-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            border-left: 4px solid #007bff;
+        }
+        .status-item.error {
+            border-left-color: #dc3545;
+        }
+        .status-item.success {
+            border-left-color: #28a745;
+        }
+        .status-item.warning {
+            border-left-color: #ffc107;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-warning {
+            background: #ffc107;
+            color: black;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #20c997);
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+    </style>
+</head>
+<body>
+    <div class=\"container\">
+        <h1>Camera Proctoring System Test</h1>
+        <p>This page tests the camera proctoring functionality for the exam system.</p>
+        
+        <div class=\"camera-section\">
+            <div class=\"video-container\">
+                <video id=\"proctoring-video\" autoplay muted playsinline></video>
+                <canvas id=\"proctoring-canvas\"></canvas>
+            </div>
+            
+            <div class=\"status-panel\">
+                <h3>Proctoring Status</h3>
+                <div id=\"status-message\" class=\"status-item\">Initializing...</div>
+                
+                <div class=\"status-item\">
+                    <strong>Detection Status:</strong> <span id=\"detection-status\">Not Started</span>
+                </div>
+                
+                <div class=\"status-item\">
+                    <strong>Motion Level:</strong> <span id=\"motion-level\">0</span>
+                </div>
+                
+                <div class=\"status-item\">
+                    <strong>Verification Progress:</strong>
+                    <div class=\"progress-bar\">
+                        <div id=\"progress-fill\" class=\"progress-fill\"></div>
+                    </div>
+                    <span id=\"progress-text\">0%</span>
+                </div>
+                
+                <div class=\"status-item\">
+                    <strong>Can Continue Exam:</strong> <span id=\"exam-permission\">No</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class=\"controls\">
+            <button id=\"start-btn\" class=\"btn-primary\">Start Camera</button>
+            <button id=\"stop-btn\" class=\"btn-danger\" disabled>Stop Camera</button>
+            <button id=\"test-violation-btn\" class=\"btn-warning\" disabled>Test Violation</button>
+        </div>
+        
+        <div id=\"violation-log\">
+            <h3>Violation Log</h3>
+            <div id=\"violations\"></div>
+        </div>
+    </div>
+
+    <script src=\"static/js/simple-camera-proctoring.js\"></script>
+    <script>
+        let proctoring = null;
+        
+        const statusMessage = document.getElementById('status-message');
+        const detectionStatus = document.getElementById('detection-status');
+        const motionLevel = document.getElementById('motion-level');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const examPermission = document.getElementById('exam-permission');
+        const violationsDiv = document.getElementById('violations');
+        
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const testViolationBtn = document.getElementById('test-violation-btn');
+        
+        function updateUI() {
+            if (!proctoring) return;
+            
+            const status = proctoring.getStatus();
+            detectionStatus.textContent = status.isMonitoring ? 'Monitoring' : 'Not Monitoring';
+            motionLevel.textContent = status.motionLevel.toFixed(2);
+            
+            const progress = Math.min(100, (status.motionDetectedTime / 5000) * 100);
+            progressFill.style.width = `${progress}%`;
+            progressText.textContent = `${progress.toFixed(1)}%`;
+            
+            examPermission.textContent = status.canContinueExam ? 'Yes' : 'No';
+            examPermission.style.color = status.canContinueExam ? '#28a745' : '#dc3545';
+        }
+        
+        function addViolation(type, reason) {
+            const violationDiv = document.createElement('div');
+            violationDiv.className = 'status-item error';
+            violationDiv.innerHTML = `
+                <strong>${type}</strong> - ${reason}<br>
+                <small>${new Date().toLocaleTimeString()}</small>
+            `;
+            violationsDiv.appendChild(violationDiv);
+        }
+        
+        const proctoringConfig = {
+            onStatusChange: (status, message) => {
+                statusMessage.textContent = message;
+                statusMessage.className = `status-item ${status === 'error' ? 'error' : status === 'verified' ? 'success' : 'warning'}`;
+            },
+            
+            onViolation: (type, message) => {
+                addViolation(type, message);
+            },
+            
+            onExamTerminate: (violationType, reason, violations) => {
+                alert(`Exam would be terminated: ${reason}`);
+                addViolation(violationType, reason);
+                console.log('Violations:', violations);
+            }
+        };
+        
+        startBtn.addEventListener('click', async () => {
+            try {
+                proctoring = new SimpleCameraProctoring(proctoringConfig);
+                await proctoring.startCamera();
+                await proctoring.startMonitoring();
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                testViolationBtn.disabled = false;
+                
+                // Update UI every second
+                setInterval(updateUI, 1000);
+                
+            } catch (error) {
+                alert('Failed to start camera: ' + error.message);
+            }
+        });
+        
+        stopBtn.addEventListener('click', () => {
+            if (proctoring) {
+                proctoring.stopCamera();
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                testViolationBtn.disabled = true;
+            }
+        });
+        
+        testViolationBtn.addEventListener('click', () => {
+            if (proctoring) {
+                proctoring.terminateExam('test_violation', 'Manual test violation triggered');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+{% extends 'accounts/instructor_base.html' %}
+{% load static %}
+
+{% block title %}Import Questions - EXAMTOS{% endblock title %}
+
+{% block instructor_content %}
+<div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Import Questions</h1>
+            <p class="text-gray-600 mt-2">Upload questions from Word, PDF, Excel, or CSV files</p>
+        </div>
+        <div class="flex space-x-3">
+            <a href="{% url 'testbank:import_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors">
+                View Import History
+            </a>
+            <a href="{% url 'testbank:import_template' %}" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-2 rounded-lg font-medium transition-colors">
+                Download Templates
+            </a>
+            <a href="{% url 'testbank:question_list' %}" class="bg-green-100 hover:bg-green-200 text-green-700 px-4 py-2 rounded-lg font-medium transition-colors">
+                View Questions
+            </a>
+        </div>
+    </div>
+
+    <!-- Import Form -->
+    <div class="bg-white rounded-lg shadow-md p-8">
+        <form method="post" enctype="multipart/form-data" class="space-y-6">
+            {% csrf_token %}
+            
+            <!-- File Upload Section -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    {{ form.file.label }}
+                    <span class="text-red-500">*</span>
+                </label>
+                {{ form.file }}
+                {% if form.file.help_text %}
+                    <p class="mt-1 text-sm text-gray-500">{{ form.file.help_text }}</p>
+                {% endif %}
+                {% if form.file.errors %}
+                    <div class="mt-1 text-sm text-red-600">{{ form.file.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <!-- Supported Formats Info -->
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h3 class="text-sm font-medium text-blue-800 mb-2">📁 Supported File Formats</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-blue-700">
+                    <div>
+                        <strong>Word Documents (.docx):</strong>
+                        <ul class="list-disc list-inside mt-1 space-y-1">
+                            <li>Numbered questions (1., 2., etc.)</li>
+                            <li>Multiple choice with A. B. C. D. options</li>
+                            <li>Mark correct answers with * or ✓</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <strong>Excel/CSV Files:</strong>
+                        <ul class="list-disc list-inside mt-1 space-y-1">
+                            <li>Structured data with column headers</li>
+                            <li>Columns: question, type, choice_a, choice_b, etc.</li>
+                            <li>Specify correct_answer column for MCQs</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Default Settings -->
+            <div class="border-t pt-6">
+                <h3 class="text-lg font-medium text-gray-900 mb-4">Default Settings</h3>
+                <p class="text-sm text-gray-600 mb-4">These settings will be applied to questions that don't have specific values in the import file.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Default Topic -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            {{ form.default_topic.label }}
+                            <span class="text-red-500">*</span>
+                        </label>
+                        {{ form.default_topic }}
+                        {% if form.default_topic.help_text %}
+                            <p class="mt-1 text-xs text-gray-500">{{ form.default_topic.help_text }}</p>
+                        {% endif %}
+                        {% if form.default_topic.errors %}
+                            <div class="mt-1 text-sm text-red-600">{{ form.default_topic.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Default Bloom Level -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            {{ form.default_bloom_level.label }}
+                            <span class="text-red-500">*</span>
+                        </label>
+                        {{ form.default_bloom_level }}
+                        {% if form.default_bloom_level.help_text %}
+                            <p class="mt-1 text-xs text-gray-500">{{ form.default_bloom_level.help_text }}</p>
+                        {% endif %}
+                        {% if form.default_bloom_level.errors %}
+                            <div class="mt-1 text-sm text-red-600">{{ form.default_bloom_level.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Default Difficulty -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            {{ form.default_difficulty.label }}
+                            <span class="text-red-500">*</span>
+                        </label>
+                        {{ form.default_difficulty }}
+                        {% if form.default_difficulty.help_text %}
+                            <p class="mt-1 text-xs text-gray-500">{{ form.default_difficulty.help_text }}</p>
+                        {% endif %}
+                        {% if form.default_difficulty.errors %}
+                            <div class="mt-1 text-sm text-red-600">{{ form.default_difficulty.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Import Guidelines -->
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <h3 class="text-sm font-medium text-amber-800 mb-2">💡 Import Guidelines</h3>
+                <div class="text-sm text-amber-700 space-y-2">
+                    <p><strong>For Word/PDF files:</strong> Structure your questions with clear numbering (1., 2., etc.) and use A., B., C., D. for multiple choice options.</p>
+                    <p><strong>For Excel/CSV files:</strong> Use the provided template for best results. Required columns: question, type (mcq/tf/sa/la).</p>
+                    <p><strong>File size limit:</strong> Maximum 10MB per file.</p>
+                    <p><strong>Question types:</strong> mcq (Multiple Choice), tf (True/False), sa (Short Answer), la (Long Answer).</p>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex justify-end space-x-4">
+                <a href="{% url 'testbank:question_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-colors">
+                    Cancel
+                </a>
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                    Import Questions
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // File input styling and validation
+    const fileInput = document.querySelector('input[type="file"]');
+    if (fileInput) {
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Show file info
+                const fileName = file.name;
+                const fileSize = (file.size / 1024 / 1024).toFixed(2);
+                console.log(`Selected file: ${fileName} (${fileSize} MB)`);
+                
+                // Validate file size
+                if (file.size > 10 * 1024 * 1024) {
+                    alert('File size cannot exceed 10MB. Please choose a smaller file.');
+                    e.target.value = '';
+                    return;
+                }
+                
+                // Validate file extension
+                const allowedExtensions = ['.docx', '.pdf', '.xlsx', '.csv'];
+                const fileExtension = fileName.toLowerCase().substring(fileName.lastIndexOf('.'));
+                if (!allowedExtensions.includes(fileExtension)) {
+                    alert('Please select a supported file format (.docx, .pdf, .xlsx, .csv).');
+                    e.target.value = '';
+                    return;
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock instructor_content %}

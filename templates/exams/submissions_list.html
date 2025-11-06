@@ -1,0 +1,101 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Exam Submissions - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Exam Submissions</h1>
+    </div>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    {% if page_obj %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="py-2 px-4 border-b text-left">Student</th>
+                        <th class="py-2 px-4 border-b text-left">Exam</th>
+                        <th class="py-2 px-4 border-b text-left">Submitted At</th>
+                        <th class="py-2 px-4 border-b text-left">Score</th>
+                        <th class="py-2 px-4 border-b text-left">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for submission in page_obj %}
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="py-2 px-4">{{ submission.student.get_full_name|default:submission.student.username }}</td>
+                        <td class="py-2 px-4">{{ submission.exam.title }}</td>
+                        <td class="py-2 px-4">{{ submission.completed_at|date:"M d, Y H:i" }}</td>
+                        <td class="py-2 px-4">
+                            {% if submission.score %}
+                                <span class="bg-green-100 text-green-800 px-2 py-1 rounded">{{ submission.score }}%</span>
+                            {% else %}
+                                <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Not graded</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-2 px-4">
+                            <a href="{% url 'exams:view_submission' submission.id %}" class="text-blue-500 hover:text-blue-700 mr-3">View Details</a>
+                            <a href="{% url 'exams:all_exam_submissions' submission.exam.id %}" class="text-green-500 hover:text-green-700 mr-3">All for Exam</a>
+                            <a href="{% url 'exams:item_analysis' exam_id=submission.exam.id %}" class="text-purple-500 hover:text-purple-700">Item Analysis</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <div class="mt-6 flex justify-center">
+            <nav class="inline-flex rounded-md shadow">
+                {% if page_obj.has_previous %}
+                    <a href="?page=1" class="px-3 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                        First
+                    </a>
+                    <a href="?page={{ page_obj.previous_page_number }}" class="px-3 py-2 border-t border-b border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                        Previous
+                    </a>
+                {% endif %}
+                
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                        <span class="px-3 py-2 border border-gray-300 bg-blue-50 text-sm font-medium text-blue-600">
+                            {{ num }}
+                        </span>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                        <a href="?page={{ num }}" class="px-3 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                            {{ num }}
+                        </a>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}" class="px-3 py-2 border-t border-b border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                        Next
+                    </a>
+                    <a href="?page={{ page_obj.paginator.num_pages }}" class="px-3 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                        Last
+                    </a>
+                {% endif %}
+            </nav>
+        </div>
+        {% endif %}
+    {% else %}
+        <div class="text-center py-8">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <h3 class="text-lg font-medium text-gray-900 mb-1">No exam submissions yet</h3>
+            <p class="text-gray-500">Students haven't submitted any exams for your courses yet.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

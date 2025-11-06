@@ -1,0 +1,80 @@
+{% extends 'accounts/instructor_base.html' %}
+
+{% block title %}Edit Template - EXAMTOS{% endblock %}
+
+{% block dashboard_content %}
+<div class="bg-white rounded-lg shadow-md p-6">
+    <h1 class="text-2xl font-bold mb-6">Edit Exam Template</h1>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-3 rounded {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <form method="post">
+        {% csrf_token %}
+        
+        <div class="mb-6">
+            <label class="block text-gray-700 font-medium mb-2" for="{{ form.name.id_for_label }}">Template Name</label>
+            {{ form.name }}
+            {% if form.name.errors %}
+                <p class="text-red-500 text-sm mt-1">{{ form.name.errors }}</p>
+            {% endif %}
+        </div>
+        
+        <div class="mb-6">
+            <label class="block text-gray-700 font-medium mb-2" for="{{ form.description.id_for_label }}">Description</label>
+            {{ form.description }}
+            {% if form.description.errors %}
+                <p class="text-red-500 text-sm mt-1">{{ form.description.errors }}</p>
+            {% endif %}
+        </div>
+        
+        <div class="flex justify-end space-x-3">
+            <a href="{% url 'testspecs:template_detail' template.id %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Cancel</a>
+            <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded">Update Template</button>
+        </div>
+    </form>
+    
+    <div class="mt-8">
+        <h2 class="text-xl font-bold mb-4">Specification Cells</h2>
+        <div class="overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="py-2 px-4 border-b text-left">Topic</th>
+                        <th class="py-2 px-4 border-b text-left">Bloom Level</th>
+                        <th class="py-2 px-4 border-b text-left">Questions</th>
+                        <th class="py-2 px-4 border-b text-left">Points Each</th>
+                        <th class="py-2 px-4 border-b text-left">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cell in template.specification_cells.all %}
+                    <tr class="border-b">
+                        <td class="py-2 px-4">{{ cell.topic.name }}</td>
+                        <td class="py-2 px-4">{{ cell.bloom_level.name }}</td>
+                        <td class="py-2 px-4">{{ cell.question_count }}</td>
+                        <td class="py-2 px-4">{{ cell.points_per_question }}</td>
+                        <td class="py-2 px-4">
+                            <a href="{% url 'testspecs:edit_specification_cell' template.id cell.id %}" class="text-blue-500 hover:text-blue-700 mr-2">Edit</a>
+                            <a href="{% url 'testspecs:delete_specification_cell' template.id cell.id %}" class="text-red-500 hover:text-red-700">Delete</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-4 px-4 text-center">No specification cells found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4">
+            <a href="{% url 'testspecs:add_specification_cell' template.id %}" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded">Add Specification Cell</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
