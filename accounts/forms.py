@@ -42,3 +42,25 @@ class RegistrationForm(UserCreationForm):
         if commit:
             user.save()
         return user
+
+
+class InstructorRegistrationForm(UserCreationForm):
+    """Public registration form for instructors - auto-approved with immediate dashboard access."""
+    first_name = forms.CharField(max_length=30, required=False)
+    last_name = forms.CharField(max_length=30, required=False)
+    email = forms.EmailField(max_length=254, required=True)
+
+    class Meta:
+        model = User
+        fields = ('username', 'first_name', 'last_name', 'email', 'password1', 'password2')
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data['email']
+        user.role = 'instructor'
+        # Auto-approve instructor registrations - they can log in immediately
+        user.is_approved = True
+        user.is_active = True
+        if commit:
+            user.save()
+        return user

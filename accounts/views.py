@@ -14,7 +14,7 @@ from testbank.models import Question, Topic, BloomLevel, QuestionChoice
 from testspecs.models import TestTemplate
 from accounts.models import User
 from accounts.forms import CustomUserCreationForm
-from accounts.forms import RegistrationForm
+from accounts.forms import RegistrationForm, InstructorRegistrationForm
 
 def login_view(request):
     if request.method == 'POST':
@@ -264,6 +264,28 @@ def register(request):
         form = RegistrationForm()
 
     return render(request, 'accounts/register.html', {'form': form})
+
+
+def instructor_register(request):
+    """Public registration for instructors - auto-approved with immediate dashboard access."""
+    if request.method == 'POST':
+        form = InstructorRegistrationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            # Authenticate and login the user
+            username = form.cleaned_data.get('username')
+            password = form.cleaned_data.get('password1')
+            user = authenticate(username=username, password=password)
+            if user is not None:
+                login(request, user)
+                messages.success(request, 'Registration successful! Welcome to EXAMTOS.')
+                return redirect('accounts:instructor_dashboard')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = InstructorRegistrationForm()
+
+    return render(request, 'accounts/register_instructor.html', {'form': form})
 
 
 @login_required

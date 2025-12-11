@@ -11,6 +11,61 @@
         </div>
     </div>
     
+    <!-- Student Performance Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <!-- Total Attempts -->
+        <div class="bg-white rounded-lg p-4 border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <div>
+                    <p class="text-xs text-gray-500 uppercase tracking-wide">Total Attempts</p>
+                    <p class="text-lg font-bold text-gray-900" x-text="studentStats.totalAttempts">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Passed -->
+        <div class="bg-white rounded-lg p-4 border border-green-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div>
+                    <p class="text-xs text-green-600 uppercase tracking-wide">Passed</p>
+                    <p class="text-lg font-bold text-green-700" x-text="studentStats.passed">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Failed -->
+        <div class="bg-white rounded-lg p-4 border border-red-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div>
+                    <p class="text-xs text-red-600 uppercase tracking-wide">Failed</p>
+                    <p class="text-lg font-bold text-red-700" x-text="studentStats.failed">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Pass Rate -->
+        <div class="bg-white rounded-lg p-4 border border-blue-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <div>
+                    <p class="text-xs text-blue-600 uppercase tracking-wide">Pass Rate</p>
+                    <p class="text-lg font-bold text-blue-700"><span x-text="studentStats.passRate">0</span>%</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div class="lg:col-span-3">
             <div class="mb-6 p-4 border rounded">
@@ -88,6 +143,12 @@ function examInterface() {
         },
         timeRemaining: "60:00",
         currentQuestion: 0,
+        studentStats: {
+            totalAttempts: 45,
+            passed: 38,
+            failed: 7,
+            passRate: 84
+        },
         questions: [
             {
                 text: "What is the time complexity of a binary search algorithm?",

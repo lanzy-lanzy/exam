@@ -9,10 +9,12 @@
             <h1 class="text-2xl font-bold text-gray-800">Generate Exam Tokens</h1>
             <p class="text-gray-600 mt-1">Create access tokens for students to take your exams</p>
         </div>
-        <div class="text-right">
-            <div class="text-sm text-gray-500">Total Students</div>
-            <div class="text-2xl font-bold text-blue-600">{{ total_students|default:0 }}</div>
-        </div>
+        <a href="{% url 'exams:list_exam_tokens' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            View All Tokens
+        </a>
     </div>
 
     <!-- Quick Tips -->
@@ -25,178 +27,434 @@
             </div>
             <div class="ml-3">
                 <p class="text-sm text-blue-700">
-                    <strong>Quick Tips:</strong> Use the search box to find specific students.
-                    Use bulk selection buttons to quickly select multiple students.
-                    Press <kbd class="px-1 py-0.5 bg-blue-100 rounded text-xs">Ctrl+A</kbd> to select all students.
+                    <strong>Three Ways to Generate Tokens:</strong>
+                    1) Generate for all students in a course,
+                    2) Generate for all students with a specific class code, or
+                    3) Manually select individual students.
                 </p>
             </div>
         </div>
     </div>
-    
-    <form method="post" action="{% url 'exams:generate_exam_tokens' %}">
-        {% csrf_token %}
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div>
-                <div class="mb-4">
-                    <label for="exam_id" class="block text-gray-700 font-medium mb-2">Select Exam</label>
-                    <select id="exam_id" name="exam_id" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="">Choose an exam</option>
-                        {% for exam in exams %}
-                            <option value="{{ exam.id }}"
-                                    data-exam-title="{{ exam.title }}"
-                                    data-exam-created="{{ exam.created_at|date:'M d, Y' }}"
-                                    {% if selected_exam_id and selected_exam_id == exam.id|stringformat:"s" %}selected{% endif %}>
-                                {{ exam.title }} ({{ exam.created_at|date:"M d, Y" }})
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
 
-                <!-- Existing Tokens Info (will be populated via JavaScript) -->
-                <div id="existing-tokens-info" class="mb-4 hidden">
-                    <div class="bg-yellow-50 border border-yellow-200 rounded-md p-3">
-                        <div class="flex">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-400 mr-2 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                            </svg>
-                            <div class="text-sm">
-                                <p class="text-yellow-800 font-medium">Existing Tokens Found</p>
-                                <p class="text-yellow-700" id="existing-tokens-message"></p>
-                                <a href="{% url 'exams:list_exam_tokens' %}" class="text-yellow-800 underline hover:text-yellow-900 text-sm">
-                                    View all tokens
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="mb-4">
-                    <label for="expires_in_hours" class="block text-gray-700 font-medium mb-2">Token Expiration (hours)</label>
-                    <input type="number" id="expires_in_hours" name="expires_in_hours" min="1" max="720" value="24" required
-                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <p class="text-sm text-gray-500 mt-1">Tokens will expire after this many hours</p>
+    <!-- Common Exam Selection -->
+    <div class="mb-6">
+        <label for="exam_id" class="block text-gray-700 font-medium mb-2">Select Exam *</label>
+        <select id="exam_id" name="exam_id" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Choose an exam</option>
+            {% for exam in exams %}
+                <option value="{{ exam.id }}"
+                        data-exam-title="{{ exam.title }}"
+                        data-exam-created="{{ exam.created_at|date:'M d, Y' }}">
+                    {{ exam.title }} ({{ exam.created_at|date:"M d, Y" }})
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Existing Tokens Info (will be populated via JavaScript) -->
+    <div id="existing-tokens-info" class="mb-6 hidden">
+        <div class="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+            <div class="flex">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-400 mr-2 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                </svg>
+                <div class="text-sm">
+                    <p class="text-yellow-800 font-medium">Existing Tokens Found</p>
+                    <p class="text-yellow-700" id="existing-tokens-message"></p>
                 </div>
             </div>
-            
-            <div>
-                <div class="mb-4">
-                    <div class="flex justify-between items-center mb-2">
-                        <label class="block text-gray-700 font-medium">Select Students</label>
-                        <span id="selected-count" class="text-sm text-gray-500">0 selected</span>
+        </div>
+    </div>
+
+    <!-- Token Expiration -->
+    <div class="mb-6">
+        <label for="expires_in_hours" class="block text-gray-700 font-medium mb-2">Token Expiration (hours) *</label>
+        <input type="number" id="expires_in_hours" name="expires_in_hours" min="1" max="720" value="24" required
+               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <p class="text-sm text-gray-500 mt-1">Tokens will expire after this many hours</p>
+    </div>
+
+    <!-- Generation Method Tabs -->
+    <div class="mb-6">
+        <label class="block text-gray-700 font-medium mb-3">Token Generation Method *</label>
+        <div class="border-b border-gray-200">
+            <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                <button type="button" id="tab-by-course" class="method-tab active border-blue-500 text-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                    By Course
+                </button>
+                <button type="button" id="tab-manual" class="method-tab border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                    Manual Selection
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Method 1: By Course -->
+    <div id="method-by-course" class="method-content">
+        <form method="post" action="{% url 'exams:generate_exam_tokens' %}" id="form-by-course">
+            {% csrf_token %}
+            <input type="hidden" name="generation_method" value="by_course">
+            <input type="hidden" name="exam_id" class="exam-id-input">
+            <input type="hidden" name="expires_in_hours" class="expires-input">
+
+            <div class="bg-green-50 border-l-4 border-green-400 p-4 mb-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
                     </div>
+                    <div class="ml-3">
+                        <p class="text-sm text-green-700">
+                            Generate tokens for all <strong>approved students</strong> enrolled in a specific course.
+                        </p>
+                    </div>
+                </div>
+            </div>
 
-                    <!-- Search and Bulk Actions -->
-                    <div class="mb-3 space-y-2">
-                        <input type="text" id="student-search" placeholder="Search students by name or email..."
-                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+            <div class="mb-4">
+                <label for="course_id" class="block text-gray-700 font-medium mb-2">Select Course *</label>
+                <select id="course_id" name="course_id" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Choose a course</option>
+                    {% for course in instructor_courses %}
+                        <option value="{{ course.id }}" data-course-title="{{ course.title }}">
+                            {{ course.title }}
+                        </option>
+                    {% empty %}
+                        <option value="" disabled>No courses available</option>
+                    {% endfor %}
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Tokens will be generated for all approved enrollments in this course</p>
+            </div>
 
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" id="select-all-btn"
-                                    class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-sm hover:bg-blue-200 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <div class="flex justify-end">
+                <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-md transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Generate Tokens for Course
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Method 2: By Class Code -->
+    <div id="method-by-class-code" class="method-content hidden">
+        <form method="post" action="{% url 'exams:generate_exam_tokens' %}" id="form-by-class-code">
+            {% csrf_token %}
+            <input type="hidden" name="generation_method" value="by_class_code">
+            <input type="hidden" name="exam_id" class="exam-id-input">
+            <input type="hidden" name="expires_in_hours" class="expires-input">
+
+            <div class="bg-purple-50 border-l-4 border-purple-400 p-4 mb-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm text-purple-700">
+                            Generate tokens for all <strong>approved students</strong> with a specific class code.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label for="class_code_value" class="block text-gray-700 font-medium mb-2">Select Class Code *</label>
+                <select id="class_code_value" name="class_code_value" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Choose a class code</option>
+                    {% for class_code in class_codes %}
+                        <option value="{{ class_code }}">{{ class_code }}</option>
+                    {% empty %}
+                        <option value="" disabled>No class codes available</option>
+                    {% endfor %}
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Tokens will be generated for all approved students with this class code</p>
+            </div>
+
+            <div class="flex justify-end">
+                <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-md transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Generate Tokens for Class Code
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Method 3: Manual Selection -->
+    <div id="method-manual" class="method-content hidden">
+        <form method="post" action="{% url 'exams:generate_exam_tokens' %}" id="form-manual">
+            {% csrf_token %}
+            <input type="hidden" name="generation_method" value="manual">
+            <input type="hidden" name="exam_id" class="exam-id-input">
+            <input type="hidden" name="expires_in_hours" class="expires-input">
+
+            <div class="bg-orange-50 border-l-4 border-orange-400 p-4 mb-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm text-orange-700">
+                            Manually select individual students from the list below. Use filters and search to find specific students.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="block text-gray-700 font-medium">Select Students *</label>
+                    <div class="flex items-center gap-4">
+                        <span id="selected-count" class="text-sm text-gray-500">0 selected</span>
+                        <span id="filtered-count-display" class="text-sm text-blue-600">{{ total_students|default:0 }} total</span>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="mb-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="block text-xs font-medium text-gray-700">
+                            Filter Students
+                            <span id="active-filters-badge" class="hidden ml-2 px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                Filters Active
+                            </span>
+                        </label>
+                        <button type="button" id="clear-filters-btn" class="hidden text-xs text-blue-600 hover:text-blue-800 underline">
+                            Clear All Filters
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div>
+                            <label for="course-filter" class="block text-xs text-gray-600 mb-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                                 </svg>
-                                Select All
-                            </button>
-                            <button type="button" id="deselect-all-btn"
-                                    class="px-3 py-1 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                Course
+                            </label>
+                            <select id="course-filter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                <option value="">All Courses</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="class-filter" class="block text-xs text-gray-600 mb-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                 </svg>
-                                Deselect All
-                            </button>
-                            <button type="button" id="select-visible-btn"
-                                    class="px-3 py-1 bg-green-100 text-green-700 rounded text-sm hover:bg-green-200 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                </svg>
-                                Select Visible
-                            </button>
-                            <button type="button" id="invert-selection-btn"
-                                    class="px-3 py-1 bg-purple-100 text-purple-700 rounded text-sm hover:bg-purple-200 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                                </svg>
-                                Invert
-                            </button>
+                                Class Code
+                            </label>
+                            <select id="class-filter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                <option value="">All Classes</option>
+                            </select>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Students List -->
-                    <div class="border border-gray-300 rounded-md max-h-80 overflow-y-auto" id="students-container">
-                        <div class="p-2">
-                            {% for student in students %}
-                            <div class="student-item flex items-center p-2 hover:bg-gray-50 rounded transition-colors border border-transparent"
-                                 data-student-name="{{ student.get_full_name|default:student.username|lower }}"
-                                 data-student-email="{{ student.email|lower }}"
-                                 data-student-id="{{ student.id }}">
-                                <input type="checkbox" id="student_{{ student.id }}" name="student_ids" value="{{ student.id }}"
-                                       class="student-checkbox mr-3 h-4 w-4 text-blue-600 rounded focus:ring-blue-500 focus:ring-2">
-                                <label for="student_{{ student.id }}" class="flex-1 cursor-pointer">
-                                    <div class="flex items-center justify-between">
-                                        <div>
-                                            <div class="font-medium text-gray-900">
-                                                {{ student.get_full_name|default:student.username }}
-                                            </div>
-                                            <div class="text-sm text-gray-500">{{ student.email }}</div>
+                <!-- Search and Bulk Actions -->
+                <div class="mb-3 space-y-2">
+                    <input type="text" id="student-search" placeholder="Search students by name, email, course, or class code..."
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="select-all-btn"
+                                class="px-3 py-1 bg-blue-100 text-blue-700 rounded text-sm hover:bg-blue-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Select All
+                        </button>
+                        <button type="button" id="deselect-all-btn"
+                                class="px-3 py-1 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            Deselect All
+                        </button>
+                        <button type="button" id="select-visible-btn"
+                                class="px-3 py-1 bg-green-100 text-green-700 rounded text-sm hover:bg-green-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                            Select Visible
+                        </button>
+                        <button type="button" id="invert-selection-btn"
+                                class="px-3 py-1 bg-purple-100 text-purple-700 rounded text-sm hover:bg-purple-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                            </svg>
+                            Invert
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Students List -->
+                <div class="border border-gray-300 rounded-md max-h-80 overflow-y-auto" id="students-container">
+                    <div class="p-2">
+                        {% for student in students %}
+                        <div class="student-item flex items-center p-2 hover:bg-gray-50 rounded transition-colors border border-transparent"
+                             data-student-name="{{ student.get_full_name|default:student.username|lower }}"
+                             data-student-email="{{ student.email|lower }}"
+                             data-student-id="{{ student.id }}"
+                             data-student-course="{{ student.course|default:''|lower }}"
+                             data-course-display="{{ student.course|default:'' }}"
+                             data-student-class="{{ student.class_code|default:''|lower }}"
+                             data-class-display="{{ student.class_code|default:'' }}">
+                            <input type="checkbox" id="student_{{ student.id }}" name="student_ids" value="{{ student.id }}"
+                                   class="student-checkbox mr-3 h-4 w-4 text-blue-600 rounded focus:ring-blue-500 focus:ring-2">
+                            <label for="student_{{ student.id }}" class="flex-1 cursor-pointer">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex-1">
+                                        <div class="font-medium text-gray-900">
+                                            {{ student.get_full_name|default:student.username }}
                                         </div>
-                                        <div class="text-xs text-gray-400">
-                                            ID: {{ student.id }}
+                                        <div class="text-sm text-gray-500">{{ student.email }}</div>
+                                        <div class="flex gap-2 mt-1">
+                                            {% if student.course %}
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                                </svg>
+                                                {{ student.course }}
+                                            </span>
+                                            {% endif %}
+                                            {% if student.class_code %}
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                                </svg>
+                                                {{ student.class_code }}
+                                            </span>
+                                            {% endif %}
                                         </div>
                                     </div>
-                                </label>
-                            </div>
-                            {% empty %}
-                            <div class="p-4 text-center text-gray-500">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                                </svg>
-                                <p>No students found</p>
-                            </div>
-                            {% endfor %}
+                                    <div class="text-xs text-gray-400">
+                                        ID: {{ student.id }}
+                                    </div>
+                                </div>
+                            </label>
                         </div>
-
-                        <!-- No results message (hidden by default) -->
-                        <div id="no-results" class="hidden p-4 text-center text-gray-500">
+                        {% empty %}
+                        <div class="p-4 text-center text-gray-500">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
                             </svg>
-                            <p>No students match your search</p>
+                            <p>No students found</p>
                         </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- No results message (hidden by default) -->
+                    <div id="no-results" class="hidden p-4 text-center text-gray-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <p>No students match your search</p>
                     </div>
                 </div>
             </div>
-        </div>
-        
-        <div class="flex justify-between items-center mt-6">
-            <div class="text-sm text-gray-600">
-                <span id="selection-summary">No students selected</span>
+
+            <div class="flex justify-between items-center mt-4">
+                <div class="text-sm text-gray-600">
+                    <span id="selection-summary">No students selected</span>
+                </div>
+                <button type="submit" id="generate-tokens-btn" disabled
+                        class="bg-gray-400 text-white font-medium py-2 px-6 rounded-md cursor-not-allowed transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Generate Tokens for Selected
+                </button>
             </div>
-            <button type="submit" id="generate-tokens-btn" disabled
-                    class="bg-gray-400 text-white font-medium py-2 px-4 rounded-md cursor-not-allowed transition-colors">
-                Generate Tokens
-            </button>
-        </div>
-    </form>
+        </form>
+    </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Tab switching functionality
+    const tabs = document.querySelectorAll('.method-tab');
+    const methodContents = document.querySelectorAll('.method-content');
+    const examSelect = document.getElementById('exam_id');
+    const expiresInput = document.getElementById('expires_in_hours');
+    const existingTokensInfo = document.getElementById('existing-tokens-info');
+    const existingTokensMessage = document.getElementById('existing-tokens-message');
+
+    // Switch between generation methods
+    tabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            const methodId = this.id.replace('tab-', 'method-');
+
+            // Update tab styles
+            tabs.forEach(t => {
+                t.classList.remove('border-blue-500', 'text-blue-600');
+                t.classList.add('border-transparent', 'text-gray-500');
+            });
+            this.classList.remove('border-transparent', 'text-gray-500');
+            this.classList.add('border-blue-500', 'text-blue-600');
+
+            // Show/hide method content
+            methodContents.forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(methodId).classList.remove('hidden');
+        });
+    });
+
+    // Function to sync values to all hidden inputs
+    function syncFormValues() {
+        const examId = examSelect.value;
+        const expires = expiresInput.value;
+
+        document.querySelectorAll('.exam-id-input').forEach(input => {
+            input.value = examId;
+        });
+
+        document.querySelectorAll('.expires-input').forEach(input => {
+            input.value = expires;
+        });
+    }
+
+    // Sync exam_id and expires_in_hours across all forms
+    examSelect.addEventListener('change', function() {
+        syncFormValues();
+        checkExistingTokens(this.value);
+    });
+
+    expiresInput.addEventListener('change', function() {
+        syncFormValues();
+    });
+
+    // Initialize hidden inputs with current values on page load
+    syncFormValues();
+
+    // Manual selection specific functionality
     const studentCheckboxes = document.querySelectorAll('.student-checkbox');
     const selectAllBtn = document.getElementById('select-all-btn');
     const deselectAllBtn = document.getElementById('deselect-all-btn');
     const selectVisibleBtn = document.getElementById('select-visible-btn');
     const invertSelectionBtn = document.getElementById('invert-selection-btn');
     const studentSearch = document.getElementById('student-search');
+    const courseFilter = document.getElementById('course-filter');
+    const classFilter = document.getElementById('class-filter');
     const selectedCount = document.getElementById('selected-count');
     const selectionSummary = document.getElementById('selection-summary');
     const generateTokensBtn = document.getElementById('generate-tokens-btn');
     const studentsContainer = document.getElementById('students-container');
     const noResults = document.getElementById('no-results');
-    const examSelect = document.getElementById('exam_id');
-    const existingTokensInfo = document.getElementById('existing-tokens-info');
-    const existingTokensMessage = document.getElementById('existing-tokens-message');
+    const filteredCountDisplay = document.getElementById('filtered-count-display');
 
     // Update selection count and button state
     function updateSelectionState() {
@@ -223,17 +481,99 @@ document.addEventListener('DOMContentLoaded', function() {
         );
     }
 
-    // Search functionality
+    // Populate filter dropdowns
+    function populateFilters() {
+        const studentItems = document.querySelectorAll('.student-item');
+        const coursesMap = new Map();
+        const classesMap = new Map();
+
+        studentItems.forEach(item => {
+            const courseValue = item.dataset.studentCourse;
+            const courseDisplay = item.dataset.courseDisplay;
+            const classValue = item.dataset.studentClass;
+            const classDisplay = item.dataset.classDisplay;
+
+            if (courseValue && courseValue.trim() !== '') {
+                coursesMap.set(courseValue.trim(), courseDisplay.trim());
+            }
+            if (classValue && classValue.trim() !== '') {
+                classesMap.set(classValue.trim(), classDisplay.trim());
+            }
+        });
+
+        // Populate course filter
+        const sortedCourses = Array.from(coursesMap.entries()).sort((a, b) => 
+            a[1].localeCompare(b[1])
+        );
+        sortedCourses.forEach(([value, display]) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = display;
+            courseFilter.appendChild(option);
+        });
+
+        // Populate class filter
+        const sortedClasses = Array.from(classesMap.entries()).sort((a, b) => 
+            a[1].localeCompare(b[1])
+        );
+        sortedClasses.forEach(([value, display]) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = display;
+            classFilter.appendChild(option);
+        });
+
+        console.log('Filters populated:', {
+            courses: sortedCourses.length,
+            classes: sortedClasses.length
+        });
+    }
+
+    // Search and filter functionality
     function filterStudents() {
         const searchTerm = studentSearch.value.toLowerCase().trim();
+        const selectedCourse = courseFilter.value.toLowerCase().trim();
+        const selectedClass = classFilter.value.toLowerCase().trim();
         const studentItems = document.querySelectorAll('.student-item');
         let visibleCount = 0;
+
+        // Show/hide active filters badge and clear button
+        const hasActiveFilters = searchTerm !== '' || selectedCourse !== '' || selectedClass !== '';
+        const activeFiltersBadge = document.getElementById('active-filters-badge');
+        const clearFiltersBtn = document.getElementById('clear-filters-btn');
+
+        if (hasActiveFilters) {
+            activeFiltersBadge?.classList.remove('hidden');
+            clearFiltersBtn?.classList.remove('hidden');
+        } else {
+            activeFiltersBadge?.classList.add('hidden');
+            clearFiltersBtn?.classList.add('hidden');
+        }
 
         studentItems.forEach(item => {
             const name = item.dataset.studentName || '';
             const email = item.dataset.studentEmail || '';
+            const course = (item.dataset.studentCourse || '').toLowerCase().trim();
+            const classCode = (item.dataset.studentClass || '').toLowerCase().trim();
+            const courseDisplay = (item.dataset.courseDisplay || '').toLowerCase();
+            const classDisplay = (item.dataset.classDisplay || '').toLowerCase();
 
-            if (searchTerm === '' || name.includes(searchTerm) || email.includes(searchTerm)) {
+            // Check search term (search in name, email, course display, and class display)
+            const matchesSearch = searchTerm === '' ||
+                                name.includes(searchTerm) ||
+                                email.includes(searchTerm) ||
+                                courseDisplay.includes(searchTerm) ||
+                                classDisplay.includes(searchTerm);
+
+            // Check course filter (exact match)
+            const matchesCourse = selectedCourse === '' || course === selectedCourse;
+
+            // Check class filter (exact match)
+            const matchesClass = selectedClass === '' || classCode === selectedClass;
+
+            const isVisible = matchesSearch && matchesCourse && matchesClass;
+
+            if (isVisible) {
                 item.style.display = '';
                 visibleCount++;
             } else {
@@ -241,8 +581,14 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
+        // Update filtered count
+        if (filteredCountDisplay) {
+            filteredCountDisplay.textContent = `${visibleCount} visible`;
+        }
+
         // Show/hide no results message
-        if (visibleCount === 0 && searchTerm !== '') {
+        const hasStudents = document.querySelectorAll('.student-item').length > 0;
+        if (visibleCount === 0 && hasStudents) {
             noResults.style.display = 'block';
         } else {
             noResults.style.display = 'none';
@@ -287,33 +633,111 @@ document.addEventListener('DOMContentLoaded', function() {
         updateSelectionState();
     });
 
-    // Search input handler
+    // Clear filters button
+    const clearFiltersBtn = document.getElementById('clear-filters-btn');
+    if (clearFiltersBtn) {
+        clearFiltersBtn.addEventListener('click', function() {
+            studentSearch.value = '';
+            courseFilter.value = '';
+            classFilter.value = '';
+            filterStudents();
+        });
+    }
+
+    // Search and filter input handlers
     studentSearch.addEventListener('input', filterStudents);
+    courseFilter.addEventListener('change', filterStudents);
+    classFilter.addEventListener('change', filterStudents);
 
     // Individual checkbox change handler
     studentCheckboxes.forEach(checkbox => {
         checkbox.addEventListener('change', updateSelectionState);
     });
 
-    // Form submission validation
-    document.querySelector('form').addEventListener('submit', function(e) {
-        const checkedBoxes = document.querySelectorAll('.student-checkbox:checked');
-        if (checkedBoxes.length === 0) {
-            e.preventDefault();
-            alert('Please select at least one student to generate tokens for.');
-            return false;
-        }
+    // Form submission validation for manual selection
+    const manualForm = document.getElementById('form-manual');
+    if (manualForm) {
+        manualForm.addEventListener('submit', function(e) {
+            const checkedBoxes = document.querySelectorAll('.student-checkbox:checked');
+            if (checkedBoxes.length === 0) {
+                e.preventDefault();
+                alert('Please select at least one student to generate tokens for.');
+                return false;
+            }
 
-        // Show loading state
-        generateTokensBtn.disabled = true;
-        generateTokensBtn.innerHTML = `
-            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            Generating Tokens...
-        `;
-    });
+            // Show loading state
+            generateTokensBtn.disabled = true;
+            generateTokensBtn.innerHTML = `
+                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Generating Tokens...
+            `;
+        });
+    }
+
+    // Form validation for by-course method
+    const courseForm = document.getElementById('form-by-course');
+    if (courseForm) {
+        courseForm.addEventListener('submit', function(e) {
+            // Sync values before validation
+            syncFormValues();
+
+            const examId = document.querySelector('#exam_id').value;
+            const courseId = document.querySelector('#course_id').value;
+            const expiresHours = document.querySelector('#expires_in_hours').value;
+
+            if (!examId) {
+                e.preventDefault();
+                alert('Please select an exam.');
+                return false;
+            }
+
+            if (!courseId) {
+                e.preventDefault();
+                alert('Please select a course.');
+                return false;
+            }
+
+            if (!expiresHours || expiresHours < 1) {
+                e.preventDefault();
+                alert('Please set a valid token expiration time (at least 1 hour).');
+                return false;
+            }
+        });
+    }
+
+    // Form validation for by-class-code method
+    const classCodeForm = document.getElementById('form-by-class-code');
+    if (classCodeForm) {
+        classCodeForm.addEventListener('submit', function(e) {
+            // Sync values before validation
+            syncFormValues();
+
+            const examId = document.querySelector('#exam_id').value;
+            const classCode = document.querySelector('#class_code_value').value;
+            const expiresHours = document.querySelector('#expires_in_hours').value;
+
+            if (!examId) {
+                e.preventDefault();
+                alert('Please select an exam.');
+                return false;
+            }
+
+            if (!classCode) {
+                e.preventDefault();
+                alert('Please select a class code.');
+                return false;
+            }
+
+            if (!expiresHours || expiresHours < 1) {
+                e.preventDefault();
+                alert('Please set a valid token expiration time (at least 1 hour).');
+                return false;
+            }
+        });
+    }
 
     // Keyboard shortcuts
     document.addEventListener('keydown', function(e) {
@@ -403,6 +827,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Initialize
+    populateFilters();
     updateSelectionState();
 
     // Check existing tokens if exam is pre-selected

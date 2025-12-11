@@ -20,18 +20,7 @@
             <div>
                 <p class="font-semibold">Score:</p>
                 {% if attempt.is_graded %}
-                    <p class="text-2xl font-bold text-green-600">{{ attempt.score|default:"0" }}%</p>
-                    {% if attempt.violations.exists %}
-                        <div class="mt-2 p-2 bg-red-50 border border-red-200 rounded text-sm">
-                            <p class="font-medium text-red-800">⚠️ Proctoring Violations:</p>
-                            {% for violation in attempt.violations.all %}
-                                <p class="text-red-700">- {{ violation.get_violation_type_display }}: -{{ violation.grade_deduction }}%</p>
-                            {% endfor %}
-                            {% if attempt.violations.count > 1 %}
-                                <p class="font-medium text-red-800 mt-1">Total Deduction: -{{ attempt.get_total_violation_deduction }}%</p>
-                            {% endif %}
-                        </div>
-                    {% endif %}
+                    <p class="text-2xl font-bold {% if attempt.score >= attempt.exam.passing_score %}text-green-600{% else %}text-red-600{% endif %}">{{ correct_items }}/{{ total_questions }}</p>
                 {% else %}
                     <div class="space-y-1">
                         <p class="text-lg text-green-600 font-medium">Results Available</p>
@@ -43,13 +32,137 @@
             <div>
                 <p class="font-semibold">Status:</p>
                 {% if attempt.is_graded %}
-                    <p class="text-green-600">Graded</p>
+                    {% if attempt.score >= attempt.exam.passing_score %}
+                        <p class="text-green-600 font-bold">✅ Passed</p>
+                    {% else %}
+                        <p class="text-red-600 font-bold">❌ Failed</p>
+                    {% endif %}
                 {% else %}
                     <p class="text-yellow-600">Under Review</p>
                 {% endif %}
             </div>
         </div>
     </div>
+    
+    <!-- Score Breakdown Table -->
+    {% if attempt.is_graded %}
+    <div class="mb-6 overflow-hidden rounded-lg border border-gray-300 shadow-sm">
+        <table class="min-w-full divide-y divide-gray-300">
+            <thead class="bg-blue-600">
+                <tr>
+                    <th colspan="2" class="px-6 py-3 text-left text-lg font-bold text-white">
+                        📊 Score Breakdown
+                    </th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Total Questions in Exam
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-gray-700">
+                        {{ total_questions }}
+                    </td>
+                </tr>
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Questions Answered
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-blue-600">
+                        {{ answered_questions }}
+                    </td>
+                </tr>
+                {% if unanswered_questions > 0 %}
+                <tr class="bg-yellow-50 hover:bg-yellow-100">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Questions Unanswered
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-yellow-600">
+                        {{ unanswered_questions }}
+                    </td>
+                </tr>
+                {% endif %}
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Total Possible Points
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-gray-700">
+                        {{ total_points }}
+                    </td>
+                </tr>
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Points Earned
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-blue-600">
+                        {{ earned_points }}
+                    </td>
+                </tr>
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Base Score (Before Deductions)
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-blue-600">
+                        {{ base_score }}%
+                    </td>
+                </tr>
+                {% if attempt.violations.exists %}
+                <tr class="bg-red-50 hover:bg-red-100">
+                    <td colspan="2" class="px-6 py-3 text-sm font-bold text-red-800">
+                        ⚠️ Proctoring Violations & Deductions
+                    </td>
+                </tr>
+                {% for violation in attempt.violations.all %}
+                <tr class="bg-red-50 hover:bg-red-100">
+                    <td class="px-6 py-4 text-sm text-gray-900 pl-12">
+                        {{ violation.get_violation_type_display }}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-red-600">
+                        -{{ violation.grade_deduction }}%
+                    </td>
+                </tr>
+                {% endfor %}
+                <tr class="bg-red-100">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-900">
+                        Total Deductions
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-bold text-red-700">
+                        -{{ total_deduction }}%
+                    </td>
+                </tr>
+                {% endif %}
+                <tr class="{% if attempt.score >= attempt.exam.passing_score %}bg-green-50{% else %}bg-red-50{% endif %}">
+                    <td class="px-6 py-4 whitespace-nowrap text-base font-bold text-gray-900">
+                        Final Score
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-base text-right font-bold {% if attempt.score >= attempt.exam.passing_score %}text-green-600{% else %}text-red-600{% endif %}">
+                        {{ attempt.score|default:"0" }}%
+                    </td>
+                </tr>
+                <tr class="{% if attempt.score >= attempt.exam.passing_score %}bg-green-100{% else %}bg-red-100{% endif %}">
+                    <td class="px-6 py-4 whitespace-nowrap text-base font-bold text-gray-900">
+                        Passing Score Required
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-base text-right font-bold text-gray-700">
+                        {{ attempt.exam.passing_score }}%
+                    </td>
+                </tr>
+                <tr class="{% if attempt.score >= attempt.exam.passing_score %}bg-green-200{% else %}bg-red-200{% endif %}">
+                    <td class="px-6 py-4 whitespace-nowrap text-lg font-bold {% if attempt.score >= attempt.exam.passing_score %}text-green-900{% else %}text-red-900{% endif %}">
+                        Result
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-lg text-right font-bold {% if attempt.score >= attempt.exam.passing_score %}text-green-700{% else %}text-red-700{% endif %}">
+                        {% if attempt.score >= attempt.exam.passing_score %}
+                            ✅ PASSED
+                        {% else %}
+                            ❌ FAILED
+                        {% endif %}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
     
     <div class="mb-6">
         <h3 class="text-lg font-semibold mb-4">Your Answers & Results</h3>

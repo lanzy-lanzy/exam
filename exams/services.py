@@ -1,6 +1,6 @@
 import random
 from django.db import transaction
-from .models import Exam, ExamAttempt, AttemptItem
+from .models import Exam, ExamAttempt, AttemptItem, ExamQuestion
 from testbank.models import Question
 from testspecs.models import TestTemplate, SpecificationCell
 
@@ -8,7 +8,8 @@ class ExamGenerationService:
     @staticmethod
     def generate_exam_from_template(template_id, title, description="", created_by=None):
         """
-        Generate an exam from a template specification
+        Generate an exam from a template specification.
+        Selects a fixed set of questions that all students will use.
         """
         template = TestTemplate.objects.get(id=template_id)
         
@@ -19,6 +20,20 @@ class ExamGenerationService:
             template=template,
             created_by=created_by
         )
+        
+        # Select and assign questions to the exam (same for all students)
+        selected_questions = ExamGenerationService.select_questions_for_exam(
+            template_id, 
+            created_by=created_by
+        )
+        
+        # Create ExamQuestion records to link questions to exam
+        for order, question in enumerate(selected_questions, 1):
+            ExamQuestion.objects.create(
+                exam=exam,
+                question=question,
+                order=order
+            )
         
         return exam
     
@@ -62,9 +77,10 @@ class ExamGenerationService:
         }
     
     @staticmethod
-    def select_questions_for_exam(template_id):
+    def select_questions_for_exam(template_id, created_by=None):
         """
-        Select questions for an exam based on template specification
+        Select questions for an exam based on template specification.
+        Questions are randomized and filtered by instructor if created_by is provided.
         """
         template = TestTemplate.objects.get(id=template_id)
         spec_cells = template.specification_cells.all()
@@ -72,11 +88,16 @@ class ExamGenerationService:
         selected_questions = []
         
         for cell in spec_cells:
-            # Get questions matching the topic and bloom level
-            questions = list(Question.objects.filter(
+            # Get questions matching the topic and bloom level, filtered by creator if specified
+            query = Question.objects.filter(
                 topic=cell.topic,
                 bloom_level=cell.bloom_level
-            ))
+            )
+            
+            if created_by:
+                query = query.filter(created_by=created_by)
+            
+            questions = list(query)
             
             # Randomly select the required number of questions
             if len(questions) >= cell.question_count:
@@ -95,7 +116,8 @@ class ExamAttemptService:
     @staticmethod
     def start_exam_attempt(exam_id, student):
         """
-        Start a new exam attempt for a student
+        Start a new exam attempt for a student.
+        Gets the fixed questions assigned to the exam and randomizes their order for this attempt.
         """
         exam = Exam.objects.get(id=exam_id)
         
@@ -105,11 +127,16 @@ class ExamAttemptService:
             student=student
         )
         
-        # Select questions for this attempt
-        questions = ExamGenerationService.select_questions_for_exam(exam.template.id)
+        # Get the questions pre-assigned to this exam
+        exam_questions = ExamQuestion.objects.filter(exam=exam).select_related('question').order_by('order')
+        questions = [eq.question for eq in exam_questions]
         
-        # Create attempt items for each question
-        for question in questions:
+        # Randomize the order of questions for this student's attempt
+        randomized_questions = questions.copy()
+        random.shuffle(randomized_questions)
+        
+        # Create attempt items for each question in randomized order
+        for question in randomized_questions:
             AttemptItem.objects.create(
                 attempt=attempt,
                 question=question

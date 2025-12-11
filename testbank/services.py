@@ -145,6 +145,8 @@ class WordParser(QuestionParser):
             raise ImportError("python-docx is required for Word document parsing")
         
         try:
+            # Reset file pointer to beginning before reading
+            self.import_session.file.seek(0)
             # Read the document
             file_content = self.import_session.file.read()
             document = Document(BytesIO(file_content))
@@ -281,6 +283,8 @@ class PDFParser(QuestionParser):
             raise ImportError("PyPDF2 is required for PDF parsing")
         
         try:
+            # Reset file pointer to beginning before reading
+            self.import_session.file.seek(0)
             # Read the PDF
             file_content = self.import_session.file.read()
             pdf_reader = PyPDF2.PdfReader(BytesIO(file_content))
@@ -311,6 +315,8 @@ class ExcelParser(QuestionParser):
             raise ImportError("pandas is required for Excel parsing")
         
         try:
+            # Reset file pointer to beginning before reading
+            self.import_session.file.seek(0)
             # Read the Excel file
             file_content = self.import_session.file.read()
             df = pd.read_excel(BytesIO(file_content))
@@ -370,6 +376,8 @@ class CSVParser(QuestionParser):
             raise ImportError("pandas is required for CSV parsing")
         
         try:
+            # Reset file pointer to beginning before reading
+            self.import_session.file.seek(0)
             # Read the CSV file
             file_content = self.import_session.file.read()
             df = pd.read_csv(BytesIO(file_content))

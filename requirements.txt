@@ -4,6 +4,7 @@ Pillow>=9.0.0
 
 # PDF and Report Generation
 reportlab>=3.6.0
+weasyprint>=60.0
 matplotlib>=3.5.0
 numpy>=1.21.0
 

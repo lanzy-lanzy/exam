@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ exam.title }} - Questionnaire</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #1f2937;
+            line-height: 1.6;
+            background: white;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+        }
+        
+        /* Header Section */
+        .header-section {
+            background: linear-gradient(to right, #f3f4f6, #e0e7ff);
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header-content {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .header-icon {
+            background-color: #ede9fe;
+            padding: 8px;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+        
+        .header-icon svg {
+            width: 24px;
+            height: 24px;
+            color: #7c3aed;
+        }
+        
+        .header-text h1 {
+            font-size: 28px;
+            font-weight: bold;
+            color: #111827;
+        }
+        
+        .header-text p {
+            font-size: 14px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+        
+        /* Statistics Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        
+        .stat-box {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+        }
+        
+        .stat-box.passed {
+            border-color: #dcfce7;
+            background: #fafaf9;
+        }
+        
+        .stat-box.failed {
+            border-color: #fee2e2;
+            background: #fafaf9;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+        
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-top: 4px;
+        }
+        
+        /* Exam Information Table */
+        .exam-info {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+        
+        .exam-info table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .exam-info tr {
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .exam-info tr:last-child {
+            border-bottom: none;
+        }
+        
+        .exam-info td {
+            padding: 12px 16px;
+        }
+        
+        .exam-info td:first-child {
+            background-color: #f3f4f6;
+            font-weight: bold;
+            width: 30%;
+            color: #1f2937;
+        }
+        
+        .exam-info td:last-child {
+            color: #1f2937;
+        }
+        
+        /* Instructions Section */
+        .instructions-section {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+        
+        .instructions-section h3 {
+            font-size: 16px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+        
+        .instructions-section ol {
+            margin-left: 20px;
+            color: #374151;
+            line-height: 1.8;
+        }
+        
+        .instructions-section li {
+            margin-bottom: 8px;
+        }
+        
+        /* Divider */
+        .divider {
+            text-align: center;
+            margin: 24px 0;
+            color: #d1d5db;
+            font-size: 14px;
+        }
+        
+        /* Questions Section */
+        .questions-section {
+            background: white;
+        }
+        
+        .note-section {
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+            color: #78350f;
+            font-size: 14px;
+        }
+        
+        .template-info {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .template-info h4 {
+            font-weight: bold;
+            margin-bottom: 12px;
+            color: #1f2937;
+        }
+        
+        .template-info ul {
+            list-style-position: inside;
+            color: #374151;
+            line-height: 1.8;
+        }
+        
+        .template-info li {
+            margin-bottom: 6px;
+        }
+        
+        /* Question Cards */
+        .question-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            overflow: hidden;
+            page-break-inside: avoid;
+        }
+        
+        .question-header {
+            background-color: #f9fafb;
+            padding: 16px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .question-number {
+            display: inline-block;
+            background-color: #e5e7eb;
+            color: #4b5563;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin-right: 12px;
+        }
+        
+        .question-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #1f2937;
+            display: inline-block;
+        }
+        
+        .question-content {
+            padding: 20px;
+        }
+        
+        .question-text {
+            background-color: #f3f4f6;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            color: #1f2937;
+            line-height: 1.8;
+        }
+        
+        .choices {
+            margin: 16px 0;
+        }
+        
+        .choice {
+            padding: 8px 0;
+            margin-left: 20px;
+            color: #374151;
+        }
+        
+        .choice-label {
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .answer-line {
+            margin-top: 16px;
+            padding: 8px 0;
+            border-bottom: 1px solid #d1d5db;
+        }
+        
+        .answer-label {
+            font-weight: bold;
+            color: #1f2937;
+        }
+        
+        /* Footer */
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+            color: #6b7280;
+            font-size: 12px;
+        }
+        
+        /* Print Styles */
+        @media print {
+            body {
+                padding: 0;
+            }
+            
+            .page-break {
+                page-break-after: always;
+            }
+            
+            .question-card {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Enhanced Header Section -->
+        <div class="header-section">
+            <div class="header-content">
+                <div class="header-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h1>{{ exam.title }}</h1>
+                    {% if exam.description %}
+                    <p>{{ exam.description }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Statistics Grid -->
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Total Attempts</div>
+                    <div class="stat-value">{{ total_attempts }}</div>
+                </div>
+                <div class="stat-box passed">
+                    <div class="stat-label">Passed</div>
+                    <div class="stat-value">{{ passed_count }}</div>
+                </div>
+                <div class="stat-box failed">
+                    <div class="stat-label">Failed</div>
+                    <div class="stat-value">{{ failed_count }}</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Questions</div>
+                    <div class="stat-value">{{ total_questions }}</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Duration</div>
+                    <div class="stat-value">{{ exam.duration_minutes }} min</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Exam Information -->
+        <div class="exam-info">
+            <table>
+                <tr>
+                    <td>Course:</td>
+                    <td>{{ exam.template.name|default:"N/A" }}</td>
+                </tr>
+                <tr>
+                    <td>Total Questions:</td>
+                    <td>{{ total_questions }}</td>
+                </tr>
+                <tr>
+                    <td>Date:</td>
+                    <td>{{ current_date }}</td>
+                </tr>
+                <tr>
+                    <td>Student Name:</td>
+                    <td>_________________________________</td>
+                </tr>
+                <tr>
+                    <td>Student ID:</td>
+                    <td>_________________________________</td>
+                </tr>
+            </table>
+        </div>
+        
+        <!-- Instructions -->
+        <div class="instructions-section">
+            <h3>INSTRUCTIONS:</h3>
+            <ol>
+                <li>Read each question carefully before answering.</li>
+                <li>For multiple choice questions, select the best answer.</li>
+                <li>Write your answers clearly and legibly.</li>
+                <li>Use the space provided for each answer.</li>
+                <li>If you need more space, use the back of the page and indicate clearly.</li>
+                <li>Check your answers before submitting.</li>
+            </ol>
+        </div>
+        
+        <div class="divider">———————————————————————————————————————</div>
+        
+        <!-- Template Info -->
+        {% if exam.template %}
+        <div class="template-info">
+            <h4>Exam Template: {{ exam.template.name }}</h4>
+            {% if spec_cells %}
+            <h4 style="margin-top: 12px;">Question Specification:</h4>
+            <ul>
+                {% for cell in spec_cells %}
+                <li>{{ cell.question_count }} questions from {{ cell.topic.name }} ({{ cell.bloom_level.name }})</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <!-- Sample Questions -->
+        <div class="questions-section">
+            <h3 style="margin-bottom: 16px; font-size: 18px; font-weight: bold;">Sample Questions from Question Bank:</h3>
+            
+            {% for question in sample_questions %}
+            <div class="question-card">
+                <div class="question-content">
+                    <div class="question-text"><strong>{{ forloop.counter }}.</strong> {{ question.text }}</div>
+                    
+                    {% if question.question_type == 'mcq' %}
+                        <div class="choices">
+                            {% for choice in question.choices.all %}
+                            <div class="choice">
+                                <span class="choice-label">({{ choice.choice_letter }})</span>
+                                {{ choice.choice_text }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% elif question.question_type == 'tf' %}
+                        <div class="choices">
+                            <div class="choice"><span class="choice-label">(A)</span> True</div>
+                            <div class="choice"><span class="choice-label">(B)</span> False</div>
+                        </div>
+                        {% elif question.question_type in 'sa|la' %}
+                        <div class="answer-line">
+                            <span class="answer-label">Answer:</span>
+                        </div>
+                        {% if question.question_type == 'sa' %}
+                            <div style="margin-top: 8px;">
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                            </div>
+                        {% else %}
+                            <div style="margin-top: 8px;">
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                                <div style="border-bottom: 1px solid #d1d5db; margin: 8px 0; height: 16px;"></div>
+                            </div>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div style="text-align: center; padding: 40px; background: #f9fafb; border-radius: 8px; color: #6b7280;">
+                <p>No sample questions available</p>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Footer -->
+        <div class="footer">
+            <p>Generated on {{ current_date }} | {{ exam.template.name|default:"Unknown Template" }}</p>
+        </div>
+    </div>
+</body>
+</html>

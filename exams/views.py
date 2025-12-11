@@ -24,10 +24,30 @@ def generate_exam_page(request):
             template_id = request.POST.get('template_id')
             title = request.POST.get('title')
             description = request.POST.get('description', '')
+            passing_score = request.POST.get('passing_score', '75.00')
+            violation_percentage = request.POST.get('violation_percentage', '2.00')
 
             if not template_id or not title:
                 messages.error(request, 'Please select a template and enter a title.')
                 return redirect('exams:generate_exam')
+
+            # Validate passing score
+            try:
+                passing_score = float(passing_score)
+                if passing_score < 0 or passing_score > 100:
+                    messages.error(request, 'Passing score must be between 0 and 100.')
+                    return redirect('exams:generate_exam')
+            except (ValueError, TypeError):
+                passing_score = 75.00
+
+            # Validate violation percentage
+            try:
+                violation_percentage = float(violation_percentage)
+                if violation_percentage < 0 or violation_percentage > 100:
+                    messages.error(request, 'Violation percentage must be between 0 and 100.')
+                    return redirect('exams:generate_exam')
+            except (ValueError, TypeError):
+                violation_percentage = 2.00
 
             # Get the template
             template = get_object_or_404(TestTemplate, id=template_id, created_by=request.user)
@@ -41,78 +61,48 @@ def generate_exam_page(request):
                 except Course.DoesNotExist:
                     pass
 
-            # Create the exam
-            exam = Exam.objects.create(
+            # Create the exam with pre-assigned questions from the template
+            from .services import ExamGenerationService
+            exam = ExamGenerationService.generate_exam_from_template(
+                template_id=template_id,
                 title=title,
                 description=description,
-                template=template,
-                created_by=request.user,
-                course=course
+                created_by=request.user
             )
+            
+            # Add course and other settings
+            exam.course = course
+            exam.passing_score = passing_score
+            exam.violation_percentage = violation_percentage
+            exam.save()
 
-            # Prepare answer key dict to be filled as we add questions
-            answer_key = {}
-
-            # Generate questions for the exam based on template specification
+            # Validate that we have enough questions available for the exam
             spec_cells = template.specification_cells.all()
-            question_order = 1
-            total_questions_added = 0
+            total_questions_required = 0
+            can_generate = True
 
             for cell in spec_cells:
-                # Get required number of questions for this cell
-                questions = Question.objects.filter(
+                # Count available questions for this cell
+                available_questions = Question.objects.filter(
                     topic=cell.topic,
                     bloom_level=cell.bloom_level,
                     created_by=request.user
-                )[:cell.question_count]
+                ).count()
+                
+                total_questions_required += cell.question_count
+                
+                if available_questions < cell.question_count:
+                    can_generate = False
+                    break
 
-                # Add questions to exam
-                for question in questions:
-                    from .models import ExamQuestion
-                    ExamQuestion.objects.create(
-                        exam=exam,
-                        question=question,
-                        order=question_order
-                    )
-
-                    # Build answer key entry for this question
-                    try:
-                        qtype = question.question_type
-                        entry = {
-                            'question_id': question.id,
-                            'type': qtype,
-                            'correct_choices': [],
-                            'correct_text': None
-                        }
-
-                        if qtype in ['mcq', 'tf']:
-                            # collect correct choice letters (could be multiple)
-                            correct_letters = list(question.choices.filter(is_correct=True).values_list('choice_letter', flat=True))
-                            entry['correct_choices'] = list(correct_letters)
-                        else:
-                            # For short/long answer include canonical answer if available on the Question
-                            entry['correct_text'] = getattr(question, 'answer_text', None)
-
-                        answer_key[str(question_order)] = entry
-                    except Exception:
-                        # Don't break generation if answer key collection fails; continue
-                        pass
-                    question_order += 1
-                    total_questions_added += 1
-
-            if total_questions_added == 0:
-                messages.warning(request, f'Exam "{exam.title}" was created but no questions were added. Please ensure you have questions matching the template specification.')
+            if not can_generate:
+                messages.warning(request, f'Exam "{exam.title}" was created but may not have enough questions for all students. Each student will get randomized questions from available pool.')
             else:
-                messages.success(request, f'Exam "{exam.title}" generated successfully with {total_questions_added} questions!')
+                messages.success(request, f'Exam "{exam.title}" generated successfully! Questions will be randomized for each student.')
 
-            # Save answer key to exam (if any entries were collected)
-            try:
-                if answer_key:
-                    exam.answer_key = answer_key
-                    exam.save()
-            except Exception:
-                # non-fatal: continue even if answer key couldn't be saved
-                pass
+            # Note: Questions are no longer pre-assigned to the exam.
+            # Instead, each student will receive a randomized set when they start their attempt.
+            # This ensures each student gets different questions for the same exam.
 
             return redirect('exams:generate_exam')
 
@@ -459,104 +449,64 @@ def generate_tokens_page(request):
                     role='student'
                 ).select_related().order_by('last_name', 'first_name', 'username')
             else:
-                # Exam not linked to course, show all students
-                students = User.objects.filter(role='student').select_related().order_by('last_name', 'first_name', 'username')
+                # Exam not linked to course, show students enrolled in ANY of instructor's courses
+                enrolled_student_ids = Enrollment.objects.filter(
+                    course__instructor=request.user,
+                    status=Enrollment.Status.APPROVED
+                ).values_list('student_id', flat=True).distinct()
+                
+                students = User.objects.filter(
+                    id__in=enrolled_student_ids,
+                    role='student'
+                ).select_related().order_by('last_name', 'first_name', 'username')
         except Exam.DoesNotExist:
-            # If exam not found, show all students
-            students = User.objects.filter(role='student').select_related().order_by('last_name', 'first_name', 'username')
+            # If exam not found, show students enrolled in instructor's courses
+            enrolled_student_ids = Enrollment.objects.filter(
+                course__instructor=request.user,
+                status=Enrollment.Status.APPROVED
+            ).values_list('student_id', flat=True).distinct()
+            
+            students = User.objects.filter(
+                id__in=enrolled_student_ids,
+                role='student'
+            ).select_related().order_by('last_name', 'first_name', 'username')
     else:
-        # No exam selected, show all students
-        students = User.objects.filter(role='student').select_related().order_by('last_name', 'first_name', 'username')
+        # No exam selected, show only students enrolled in instructor's courses
+        enrolled_student_ids = Enrollment.objects.filter(
+            course__instructor=request.user,
+            status=Enrollment.Status.APPROVED
+        ).values_list('student_id', flat=True).distinct()
+        
+        students = User.objects.filter(
+            id__in=enrolled_student_ids,
+            role='student'
+        ).select_related().order_by('last_name', 'first_name', 'username')
 
     # Get student statistics for better UX
     total_students = students.count()
+
+    # Get instructor's courses for bulk generation
+    instructor_courses = Course.objects.filter(instructor=request.user).order_by('title')
+
+    # Get unique class codes from students
+    class_codes = User.objects.filter(
+        role='student',
+        is_approved=True,
+        class_code__isnull=False
+    ).exclude(class_code='').values_list('class_code', flat=True).distinct().order_by('class_code')
 
     context = {
         'exams': exams,
         'students': students,
         'selected_exam_id': selected_exam_id,
         'total_students': total_students,
+        'instructor_courses': instructor_courses,
+        'class_codes': class_codes,
     }
 
     return render(request, 'exams/generate_tokens.html', context)
 
-@login_required
-def generate_exam_tokens(request):
-    """Generate tokens for students to access an exam"""
-    if request.method == 'POST':
-        try:
-            exam_id = request.POST.get('exam_id')
-            student_ids = request.POST.getlist('student_ids')
-            expires_in_hours = int(request.POST.get('expires_in_hours', 24))
-            
-            # Enforce ownership: admin may act on any exam, otherwise exam must belong to the current user
-            if request.user.role == 'admin':
-                exam = get_object_or_404(Exam, id=exam_id)
-            else:
-                exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
-            
-            # Generate tokens for each student
-            tokens = []
-            import uuid
-            from datetime import timedelta
-            
-            for student_id in student_ids:
-                try:
-                    student = User.objects.get(id=student_id)
-                except User.DoesNotExist:
-                    continue  # Skip if student not found
 
-                # Check if token already exists for this exam-student combination
-                existing_token = ExamToken.objects.filter(
-                    exam=exam,
-                    student=student
-                ).first()
-
-                if existing_token:
-                    # Update existing token with new expiration time
-                    existing_token.expires_at = timezone.now() + timedelta(hours=expires_in_hours)
-                    existing_token.is_used = False  # Reset used status
-                    existing_token.save()
-
-                    tokens.append({
-                        'token': existing_token.token,
-                        'student_id': student.id,
-                        'expires_at': existing_token.expires_at.isoformat(),
-                        'status': 'updated'
-                    })
-                else:
-                    # Generate unique token
-                    token_str = str(uuid.uuid4())
-
-                    # Calculate expiration time
-                    expires_at = timezone.now() + timedelta(hours=expires_in_hours)
-
-                    # Create new token
-                    token = ExamToken.objects.create(
-                        exam=exam,
-                        student=student,
-                        token=token_str,
-                        expires_at=expires_at
-                    )
-
-                    tokens.append({
-                        'token': token.token,
-                        'student_id': student.id,
-                        'expires_at': token.expires_at.isoformat(),
-                        'status': 'created'
-                    })
-            
-            return JsonResponse({
-                'exam_id': exam_id,
-                'tokens': tokens
-            }, status=201)
-            
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'Invalid JSON'}, status=400)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    
-    return JsonResponse({'error': 'Method not allowed'}, status=405)
 
 @login_required
 def validate_template_for_generation(request):
@@ -658,36 +608,99 @@ def validate_template_for_generation(request):
 
 @login_required
 def generate_exam_tokens(request):
-    """Generate tokens for students to access an exam"""
+    """Generate tokens for students to access an exam - supports bulk generation by course, class code, or manual selection"""
     if request.method == 'POST':
         try:
             exam_id = request.POST.get('exam_id')
-            student_ids = request.POST.getlist('student_ids')
-            expires_in_hours = int(request.POST.get('expires_in_hours', 24))
+            expires_in_hours_str = request.POST.get('expires_in_hours', '24')
+            generation_method = request.POST.get('generation_method', 'manual')
 
             # Validate input
             if not exam_id:
                 messages.error(request, 'Please select an exam.')
                 return redirect('exams:generate_tokens_page')
 
-            if not student_ids:
-                messages.error(request, 'Please select at least one student.')
+            # Validate and convert expires_in_hours
+            try:
+                expires_in_hours = int(expires_in_hours_str) if expires_in_hours_str else 24
+                if expires_in_hours < 1 or expires_in_hours > 720:
+                    messages.error(request, 'Token expiration must be between 1 and 720 hours.')
+                    return redirect('exams:generate_tokens_page')
+            except (ValueError, TypeError):
+                messages.error(request, f'Invalid expiration time: "{expires_in_hours_str}". Please enter a valid number of hours.')
                 return redirect('exams:generate_tokens_page')
 
-            # Get the exam
-            exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
-            
-            # Generate tokens for each student
+            # Get the exam (enforce ownership)
+            if request.user.role == 'admin':
+                exam = get_object_or_404(Exam, id=exam_id)
+            else:
+                exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
+
+            # Determine which students to generate tokens for based on method
+            students = []
+
+            if generation_method == 'by_course':
+                course_id = request.POST.get('course_id')
+                if not course_id:
+                    messages.error(request, 'Please select a course.')
+                    return redirect('exams:generate_tokens_page')
+
+                # Verify the course exists and belongs to the instructor (unless admin)
+                try:
+                    if request.user.role == 'admin':
+                        course = Course.objects.get(id=course_id)
+                    else:
+                        course = Course.objects.get(id=course_id, instructor=request.user)
+                except Course.DoesNotExist:
+                    messages.error(request, 'Invalid course selected or you do not have permission to access this course.')
+                    return redirect('exams:generate_tokens_page')
+
+                # Get all approved enrollments for this course
+                enrollments = Enrollment.objects.filter(
+                    course_id=course_id,
+                    status=Enrollment.Status.APPROVED
+                ).select_related('student')
+
+                students = [enrollment.student for enrollment in enrollments]
+
+                if not students:
+                    messages.warning(request, f'No approved students found in the course "{course.title}". Please approve student enrollments first.')
+                    return redirect('exams:generate_tokens_page')
+
+            elif generation_method == 'by_class_code':
+                class_code = request.POST.get('class_code_value')
+                if not class_code:
+                    messages.error(request, 'Please select a class code.')
+                    return redirect('exams:generate_tokens_page')
+
+                # Get all students with this class code
+                students = list(User.objects.filter(
+                    role='student',
+                    is_approved=True,
+                    class_code=class_code
+                ))
+
+                if not students:
+                    messages.warning(request, f'No students found with class code "{class_code}".')
+                    return redirect('exams:generate_tokens_page')
+
+            else:  # manual selection
+                student_ids = request.POST.getlist('student_ids')
+                if not student_ids:
+                    messages.error(request, 'Please select at least one student.')
+                    return redirect('exams:generate_tokens_page')
+
+                students = list(User.objects.filter(
+                    id__in=student_ids,
+                    role='student'
+                ))
+
+            # Generate tokens for selected students
             tokens = []
             import uuid
-            from datetime import datetime, timedelta
-            
-            for student_id in student_ids:
-                try:
-                    student = User.objects.get(id=student_id, role='student')
-                except User.DoesNotExist:
-                    continue  # Skip if student not found
+            from datetime import timedelta
 
+            for student in students:
                 # Check if token already exists for this exam-student combination
                 existing_token = ExamToken.objects.filter(
                     exam=exam,
@@ -727,34 +740,37 @@ def generate_exam_tokens(request):
                         'expires_at': token.expires_at,
                         'status': 'created'
                     })
-            
+
             # Count created vs updated tokens
             created_count = sum(1 for t in tokens if t.get('status') == 'created')
             updated_count = sum(1 for t in tokens if t.get('status') == 'updated')
 
-            if created_count > 0 and updated_count > 0:
-                messages.success(request, f'Successfully processed {len(tokens)} tokens for {exam.title}: {created_count} created, {updated_count} updated')
-            elif created_count > 0:
-                messages.success(request, f'Successfully created {created_count} new tokens for {exam.title}')
-            elif updated_count > 0:
-                messages.success(request, f'Successfully updated {updated_count} existing tokens for {exam.title}')
-            else:
-                messages.info(request, f'No tokens were processed for {exam.title}')
+            # Build success message based on generation method
+            if generation_method == 'by_course':
+                method_desc = f'for course "{course.title}"'
+            elif generation_method == 'by_class_code':
+                method_desc = f'for class code "{class_code}"'
+            else:  # manual
+                method_desc = 'for selected students'
 
-            # Redirect to the token list page instead of rendering a separate template
+            if created_count > 0 and updated_count > 0:
+                messages.success(request, f'Successfully processed {len(tokens)} tokens {method_desc}: {created_count} created, {updated_count} updated')
+            elif created_count > 0:
+                messages.success(request, f'Successfully created {created_count} new tokens {method_desc}')
+            elif updated_count > 0:
+                messages.success(request, f'Successfully updated {updated_count} existing tokens {method_desc}')
+            else:
+                messages.info(request, f'No tokens were processed {method_desc}')
+
+            # Redirect to the token list page
             return redirect('exams:list_exam_tokens')
-            
+
         except Exception as e:
             messages.error(request, f'Error generating tokens: {str(e)}')
             return redirect('exams:generate_tokens_page')
-    
-    # For GET requests, show the form
-    exams = Exam.objects.filter(created_by=request.user)
-    students = User.objects.filter(role='student')
-    return render(request, 'exams/generate_tokens.html', {
-        'exams': exams,
-        'students': students
-    })
+
+    # If not POST, redirect to the tokens page (GET requests should use generate_tokens_page view)
+    return redirect('exams:generate_tokens_page')
 
 @login_required
 def enter_token(request):
@@ -874,9 +890,56 @@ def take_exam(request, attempt_id):
         messages.error(request, 'This exam has already been submitted.')
         return render(request, 'exams/exam_submitted.html')
     
-    # Get questions for this exam from the exam_questions relationship
-    exam_questions = attempt.exam.exam_questions.select_related('question__topic', 'question__bloom_level').prefetch_related('question__choices').order_by('order')
-    questions = [eq.question for eq in exam_questions]
+    # Check if this is the first time loading the exam (no attempt items exist)
+    if not attempt.items.exists():
+        # Get the fixed questions assigned to the exam during exam creation
+        from .models import ExamQuestion
+        exam_questions = ExamQuestion.objects.filter(exam=attempt.exam).select_related('question').order_by('order')
+        questions = [eq.question for eq in exam_questions]
+        
+        # Randomize the order of questions for this student's attempt
+        randomized_questions = questions.copy()
+        import random
+        random.shuffle(randomized_questions)
+        
+        # Create AttemptItem records for each question in randomized order
+        for question in randomized_questions:
+            AttemptItem.objects.create(
+                attempt=attempt,
+                question=question
+            )
+        
+        # Create the attempt's answer key for this student's randomized questions
+        # (not the exam-level answer key, which ensures each student's randomized set is graded correctly)
+        if not attempt.answer_key:
+            answer_key = {}
+            for order, question in enumerate(randomized_questions, 1):
+                try:
+                    qtype = question.question_type
+                    entry = {
+                        'question_id': question.id,
+                        'type': qtype,
+                        'correct_choices': [],
+                        'correct_text': None
+                    }
+                    
+                    if qtype in ['mcq', 'tf']:
+                        correct_letters = list(question.choices.filter(is_correct=True).values_list('choice_letter', flat=True))
+                        entry['correct_choices'] = list(correct_letters)
+                    else:
+                        entry['correct_text'] = getattr(question, 'answer_text', None)
+                    
+                    answer_key[str(order)] = entry
+                except Exception:
+                    pass
+            
+            if answer_key:
+                attempt.answer_key = answer_key
+                attempt.save()
+    
+    # Get questions from the attempt items (which may have been just created or already exist)
+    attempt_items = attempt.items.select_related('question__topic', 'question__bloom_level').prefetch_related('question__choices').order_by('id')
+    questions = [item.question for item in attempt_items]
     
     # If no questions found
     if not questions:
@@ -900,11 +963,15 @@ def take_exam(request, attempt_id):
             try:
                 violation_data = json.loads(proctoring_violation)
                 
+                # Use exam's configured violation percentage
+                exam_violation_percentage = float(attempt.exam.violation_percentage)
+                
                 violation_instance = ProctoringViolation.objects.create(
                     attempt=attempt,
                     violation_type=violation_data.get('type', 'other'),
                     reason=violation_data.get('reason', 'Unknown violation'),
-                    is_exam_terminated=force_terminated
+                    is_exam_terminated=force_terminated,
+                    grade_deduction=exam_violation_percentage
                 )
                 violation_instance.set_violation_data_dict(violation_data)
                 violation_instance.save()
@@ -921,6 +988,9 @@ def take_exam(request, attempt_id):
                 violations_list = violations_data.get('violations', [])
                 total_violation_deduction = violations_data.get('total_deduction', 0)
                 
+                # Use exam's configured violation percentage
+                exam_violation_percentage = float(attempt.exam.violation_percentage)
+                
                 # Create violation records
                 for violation in violations_list:
                     violation_obj = ProctoringViolation.objects.create(
@@ -928,12 +998,14 @@ def take_exam(request, attempt_id):
                         violation_type=violation.get('type', 'multiple_persons'),
                         reason=f"Multiple persons detected ({violation.get('personCount', 'unknown')} persons)",
                         is_exam_terminated=False,
-                        grade_deduction=violation.get('deduction', 5)
+                        grade_deduction=exam_violation_percentage
                     )
                     violation_obj.set_violation_data_dict(violation)
                     violation_obj.save()
                 
-                print(f"Multiple violations recorded: {len(violations_list)} violations, {total_violation_deduction}% total deduction")
+                # Recalculate total deduction based on actual violation count
+                total_violation_deduction = len(violations_list) * exam_violation_percentage
+                print(f"Multiple violations recorded: {len(violations_list)} violations, {total_violation_deduction}% total deduction (using {exam_violation_percentage}% per violation)")
                 
             except json.JSONDecodeError:
                 print(f"Invalid violations data: {proctoring_violations}")
@@ -945,7 +1017,9 @@ def take_exam(request, attempt_id):
                 tab_violations_data = json.loads(tab_violations)
                 violations_list = tab_violations_data.get('violations', [])
                 tab_deduction = tab_violations_data.get('total_deduction', 0)
-                total_violation_deduction += tab_deduction
+                
+                # Use exam's configured violation percentage
+                exam_violation_percentage = float(attempt.exam.violation_percentage)
                 
                 # Create violation records for tab switching
                 for violation in violations_list:
@@ -954,12 +1028,16 @@ def take_exam(request, attempt_id):
                         violation_type=violation.get('type', 'tab_switch'),
                         reason=violation.get('reason', 'Tab switching detected'),
                         is_exam_terminated=force_terminated,
-                        grade_deduction=violation.get('deduction', 2)
+                        grade_deduction=exam_violation_percentage
                     )
                     violation_obj.set_violation_data_dict(violation)
                     violation_obj.save()
                 
-                print(f"Tab violations recorded: {len(violations_list)} violations, {tab_deduction}% deduction")
+                # Recalculate deduction based on actual violation count and exam setting
+                tab_deduction = len(violations_list) * exam_violation_percentage
+                total_violation_deduction += tab_deduction
+                
+                print(f"Tab violations recorded: {len(violations_list)} violations, {tab_deduction}% deduction (using {exam_violation_percentage}% per violation)")
                 
             except json.JSONDecodeError:
                 print(f"Invalid tab violations data: {tab_violations}")
@@ -1111,9 +1189,35 @@ def exam_results(request, attempt_id):
     # Get attempt items
     attempt_items = attempt.items.all()
     
+    # Calculate score breakdown based on attempt items (randomized questions for this student)
+    # Get total possible points from the attempt items
+    total_questions = attempt_items.count()
+    total_points = sum(float(item.question.points) for item in attempt_items)
+    
+    # Calculate earned points from attempt items
+    earned_points = sum(float(item.points_awarded or 0) for item in attempt_items)
+    
+    # Calculate how many questions were answered
+    answered_questions = attempt_items.count()
+    unanswered_questions = total_questions - answered_questions
+    
+    base_score = (earned_points / total_points * 100) if total_points > 0 else 0
+    total_deduction = attempt.get_total_violation_deduction()
+    
+    # Calculate number of correct items
+    correct_items = attempt_items.filter(is_correct=True).count()
+    
     return render(request, 'exams/exam_results.html', {
         'attempt': attempt,
-        'attempt_items': attempt_items
+        'attempt_items': attempt_items,
+        'total_questions': total_questions,
+        'answered_questions': answered_questions,
+        'unanswered_questions': unanswered_questions,
+        'total_points': total_points,
+        'earned_points': earned_points,
+        'base_score': round(base_score, 2),
+        'total_deduction': total_deduction,
+        'correct_items': correct_items,
     })
 
 @login_required
@@ -1216,9 +1320,9 @@ def student_performance(request):
 
     for attempt in graded_attempts:
         if attempt.score is not None:
-            # Get topics from exam questions
-            exam_questions = attempt.exam.exam_questions.select_related('question__topic').all()
-            topics = set(eq.question.topic.name for eq in exam_questions if eq.question.topic)
+            # Get topics from attempt items (randomized questions for this student)
+            attempt_items = attempt.items.select_related('question__topic').all()
+            topics = set(item.question.topic.name for item in attempt_items if item.question.topic)
             for topic in topics:
                 topic_performance[topic].append(attempt.score)
 
@@ -1467,18 +1571,46 @@ def check_existing_tokens(request, exam_id):
 
 @login_required
 def exam_submissions_list(request):
-    """Display list of all exam submissions for instructor's exams"""
-    # Get all exam attempts for exams created by this instructor
-    submissions = ExamAttempt.objects.filter(
-        exam__created_by=request.user
-    ).select_related('exam', 'student').order_by('-completed_at')
+    """Display list of all exam submissions organized by course and exam"""
+    from collections import defaultdict
     
-    paginator = Paginator(submissions, 10)  # Show 10 submissions per page
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+    # Get all exams created by this instructor with their attempts
+    exams = Exam.objects.filter(
+        created_by=request.user
+    ).select_related('course').prefetch_related(
+        'attempts__student'
+    ).order_by('course__title', 'title')
+    
+    # Organize exams by course
+    courses_data = defaultdict(list)
+    uncategorized_exams = []
+    
+    for exam in exams:
+        # Get attempts for this exam
+        attempts = exam.attempts.select_related('student').order_by('-completed_at')
+        
+        # Calculate statistics
+        total_attempts = attempts.count()
+        graded_attempts = attempts.filter(is_graded=True).count()
+        avg_score = attempts.filter(score__isnull=False).aggregate(Avg('score'))['score__avg']
+        
+        exam_data = {
+            'exam': exam,
+            'attempts': attempts,
+            'total_attempts': total_attempts,
+            'graded_attempts': graded_attempts,
+            'pending_attempts': total_attempts - graded_attempts,
+            'avg_score': round(avg_score, 2) if avg_score else None
+        }
+        
+        if exam.course:
+            courses_data[exam.course].append(exam_data)
+        else:
+            uncategorized_exams.append(exam_data)
     
     return render(request, 'exams/submissions_list.html', {
-        'page_obj': page_obj
+        'courses_data': dict(courses_data),
+        'uncategorized_exams': uncategorized_exams
     })
 
 @login_required
@@ -1585,16 +1717,70 @@ def analytics_dashboard(request):
         exam__created_by=request.user
     ).select_related('exam', 'student').order_by('-completed_at')[:5]
     
-    # Exam performance data
+    # Exam performance data with detailed breakdown
     exam_performance = []
     for exam in instructor_exams:
-        attempts = exam.attempts.filter(is_submitted=True, score__isnull=False)
+        attempts = exam.attempts.filter(is_submitted=True)
+        graded_attempts = attempts.filter(score__isnull=False)
+        
         if attempts.exists():
-            avg_exam_score = attempts.aggregate(Avg('score'))['score__avg']
+            # Calculate statistics
+            avg_exam_score = graded_attempts.aggregate(Avg('score'))['score__avg'] if graded_attempts.exists() else 0
+            
+            # Calculate average points per student (since each student gets different randomized questions)
+            # Get question counts from first attempt as reference (may vary per student)
+            total_questions = 0
+            total_points = 0
+            first_attempt = attempts.first()
+            if first_attempt:
+                total_questions = first_attempt.items.count()
+                total_points = sum(float(item.question.points) for item in first_attempt.items.all())
+            
+            # Calculate average points earned
+            total_earned = 0
+            for attempt in graded_attempts:
+                earned = sum(float(item.points_awarded or 0) for item in attempt.items.all())
+                total_earned += earned
+            avg_points_earned = (total_earned / graded_attempts.count()) if graded_attempts.count() > 0 else 0
+            
+            # Calculate violation statistics
+            total_violations = 0
+            avg_deduction = 0
+            for attempt in attempts:
+                violations_count = attempt.violations.count()
+                total_violations += violations_count
+                avg_deduction += attempt.get_total_violation_deduction()
+            avg_violations_per_attempt = (total_violations / attempts.count()) if attempts.count() > 0 else 0
+            avg_deduction_per_attempt = (avg_deduction / attempts.count()) if attempts.count() > 0 else 0
+            
+            # Get student list with their scores
+            student_attempts = []
+            for attempt in attempts.select_related('student'):
+                earned_points = sum(float(item.points_awarded or 0) for item in attempt.items.all())
+                answered_questions = attempt.items.count()
+                
+                student_attempts.append({
+                    'student': attempt.student,
+                    'score': attempt.score,
+                    'earned_points': earned_points,
+                    'answered_questions': answered_questions,
+                    'violations_count': attempt.violations.count(),
+                    'total_deduction': attempt.get_total_violation_deduction(),
+                    'submitted_at': attempt.completed_at,
+                    'is_graded': attempt.is_graded,
+                })
+            
             exam_performance.append({
                 'exam': exam,
                 'avg_score': round(avg_exam_score, 2) if avg_exam_score else 0,
-                'submission_count': attempts.count()
+                'submission_count': attempts.count(),
+                'graded_count': graded_attempts.count(),
+                'total_questions': total_questions,
+                'total_points': total_points,
+                'avg_points_earned': round(avg_points_earned, 2),
+                'avg_violations': round(avg_violations_per_attempt, 2),
+                'avg_deduction': round(avg_deduction_per_attempt, 2),
+                'student_attempts': student_attempts,
             })
     
     # Student performance
@@ -1816,9 +2002,6 @@ def download_report(request, report_type):
             story.append(Spacer(1, 12))
             story.append(student_table)
     
-    # Build PDF
-    doc.build(story)
-    
     # Get the value of the BytesIO buffer and write it to the response
     pdf = buffer.getvalue()
     buffer.close()
@@ -1831,23 +2014,52 @@ def download_report(request, report_type):
 
 @login_required
 def print_exam_pdf(request, exam_id):
-    """Generate a printable PDF questionnaire for an exam"""
+    """Generate a printable PDF questionnaire for an exam using ReportLab with enhanced styling"""
+    from django.utils import timezone
+    from io import BytesIO
+    
     # Get the exam and verify it belongs to this instructor
     exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
     
-    # Import ReportLab components
+    # Get exam statistics
+    exam_attempts = ExamAttempt.objects.filter(exam=exam, is_submitted=True)
+    total_attempts = exam_attempts.count()
+    
+    # Calculate pass/fail counts based on exam's passing score
+    passing_score = float(exam.passing_score) if hasattr(exam, 'passing_score') else 50.0
+    passed_count = 0
+    for attempt in exam_attempts:
+        attempt_score = attempt.calculate_score()
+        if attempt_score is not None and attempt_score >= passing_score:
+            passed_count += 1
+    failed_count = total_attempts - passed_count
+    
+    # Get total questions
+    total_questions = exam.questions.count() if hasattr(exam, 'questions') else 0
+    if not total_questions and exam.template:
+        total_questions = sum(cell.question_count for cell in exam.template.specification_cells.all())
+    
+    # Get specification cells and sample questions
+    spec_cells = exam.template.specification_cells.all() if exam.template else []
+    
+    # Get sample questions (use the question_count from specification cells, not a hardcoded limit)
+    sample_questions = []
+    for cell in spec_cells:
+        questions = cell.topic.questions.filter(
+            bloom_level=cell.bloom_level,
+            created_by=exam.created_by
+        ).order_by('id')[:cell.question_count]
+        sample_questions.extend(questions)
+    
+    # Use ReportLab to generate PDF
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import inch
-    from reportlab.lib.pagesizes import letter, A4
+    from reportlab.lib.pagesizes import letter
     from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_JUSTIFY
-    from io import BytesIO
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
     
-    # Create a BytesIO buffer to receive PDF data
     buffer = BytesIO()
-    
-    # Create the PDF object with margins
     doc = SimpleDocTemplate(
         buffer, 
         pagesize=letter,
@@ -1858,23 +2070,23 @@ def print_exam_pdf(request, exam_id):
     story = []
     
     # Custom styles
-    title_style = ParagraphStyle(
-        'ExamTitle',
+    header_style = ParagraphStyle(
+        'HeaderStyle',
         parent=styles['Heading1'],
-        fontSize=18,
-        spaceAfter=20,
+        fontSize=20,
+        spaceAfter=6,
         alignment=TA_CENTER,
-        textColor=colors.black,
+        textColor=colors.HexColor('#1f2937'),
         fontName='Helvetica-Bold'
     )
     
-    subtitle_style = ParagraphStyle(
-        'ExamSubtitle',
+    subheader_style = ParagraphStyle(
+        'SubheaderStyle',
         parent=styles['Normal'],
-        fontSize=12,
-        spaceAfter=15,
+        fontSize=11,
+        spaceAfter=18,
         alignment=TA_CENTER,
-        textColor=colors.grey
+        textColor=colors.HexColor('#6b7280')
     )
     
     question_style = ParagraphStyle(
@@ -1904,36 +2116,80 @@ def print_exam_pdf(request, exam_id):
         leftIndent=20
     )
     
-    # Header Section
-    story.append(Paragraph(exam.title.upper(), title_style))
+    line_style = ParagraphStyle(
+        'LineStyle',
+        parent=styles['Normal'],
+        fontSize=10,
+        spaceAfter=15,
+        alignment=TA_CENTER
+    )
     
-    if exam.description:
-        story.append(Paragraph(exam.description, subtitle_style))
+    # Professional Header with Institution Information and Logos
+    from reportlab.platypus import Image
+    import os
     
-    # Exam Information Table
-    exam_info_data = [
-        ['Course:', exam.template.name if exam.template else 'N/A'],
-        ['Duration:', f"{exam.duration_minutes} minutes"],
-        ['Date:', '_' * 20],
-        ['Student Name:', '_' * 30],
-        ['Student ID:', '_' * 20]
-    ]
+    institution_style = ParagraphStyle(
+        'InstitutionStyle',
+        parent=styles['Normal'],
+        fontSize=13,
+        spaceAfter=0,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor('#000000'),
+        fontName='Helvetica-Bold'
+    )
     
-    exam_info_table = Table(exam_info_data, colWidths=[1.5*inch, 4*inch])
-    exam_info_table.setStyle(TableStyle([
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
-        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+    # Create header table with logos and institution info
+    header_row = []
+    
+    # Left logo (JH logo)
+    left_logo_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'logo', 'jh_logo.jpg')
+    if os.path.exists(left_logo_path):
+        try:
+            left_logo = Image(left_logo_path, width=0.9*inch, height=0.9*inch)
+            header_row.append(left_logo)
+        except Exception as e:
+            header_row.append(Paragraph('', styles['Normal']))
+    else:
+        header_row.append(Paragraph('', styles['Normal']))
+    
+    # Center text
+    center_text = Paragraph(
+        '<b>J.H Cerilles State College</b><br/>'
+        'Dumingag Campus<br/>'
+        'School of Criminal Justice Education<br/>'
+        f'{exam.title.upper()}<br/>'
+        '<b>EXAMINATION FORM</b>',
+        institution_style
+    )
+    header_row.append(center_text)
+    
+    # Right logo (Criminal Justice logo)
+    right_logo_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'logo', 'crim_logo.jpg')
+    if os.path.exists(right_logo_path):
+        try:
+            right_logo = Image(right_logo_path, width=0.9*inch, height=0.9*inch)
+            header_row.append(right_logo)
+        except Exception as e:
+            header_row.append(Paragraph('', styles['Normal']))
+    else:
+        header_row.append(Paragraph('', styles['Normal']))
+    
+    header_table = Table([header_row], colWidths=[1*inch, 4*inch, 1*inch])
+    header_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('RIGHTPADDING', (0, 0), (0, -1), 10),
-        ('LEFTPADDING', (1, 0), (1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 10),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
     ]))
     
-    story.append(exam_info_table)
-    story.append(Spacer(1, 24))
+    story.append(header_table)
+    story.append(Spacer(1, 12))
+    
+    # Divider line
+    story.append(Paragraph('_' * 100, line_style))
+    story.append(Spacer(1, 20))
     
     # Instructions Section
     instructions_style = ParagraphStyle(
@@ -1968,66 +2224,68 @@ def print_exam_pdf(request, exam_id):
     )
     story.append(Paragraph('_' * 80, line_style))
     
-    # Get questions for this exam
-    exam_questions = exam.exam_questions.select_related('question').order_by('order')
+    # Template info
+    if exam.template:
+        story.append(Paragraph(f"<b>Exam Template:</b> {exam.template.name}", styles['Normal']))
+        story.append(Spacer(1, 6))
+        
+        if spec_cells:
+            story.append(Paragraph("<b>Question Specification:</b>", styles['Normal']))
+            for cell in spec_cells:
+                topic_name = cell.topic.name if cell.topic else "Unknown"
+                bloom_name = cell.bloom_level.name if cell.bloom_level else "Unknown"
+                story.append(Paragraph(f"• {cell.question_count} questions from {topic_name} ({bloom_name})", styles['Normal']))
+        
+        story.append(Spacer(1, 12))
     
-    if not exam_questions.exists():
-        story.append(Paragraph("No questions available for this exam.", styles['Normal']))
-    else:
-        for idx, exam_question in enumerate(exam_questions, 1):
-            question = exam_question.question
+    # Sample questions
+    story.append(Paragraph("<b>Sample Questions from Question Bank:</b>", styles['Normal']))
+    story.append(Spacer(1, 6))
+    
+    for question_count, question in enumerate(sample_questions, 1):
+        # Question with number on same line
+        question_text = f"<b>{question_count}.</b> {question.text}"
+        story.append(Paragraph(question_text, question_text_style))
+        
+        # Handle different question types
+        if question.question_type == 'mcq':
+            # Multiple choice options
+            choices = question.choices.all()
+            if choices:
+                for choice in choices:
+                    choice_text = f"({choice.choice_letter}) {choice.choice_text}"
+                    story.append(Paragraph(choice_text, choice_style))
             
-            # Question header with number and points
-            question_header = f"Question {idx}: ({question.points} point{'s' if question.points != 1 else ''})"
-            story.append(Paragraph(question_header, question_style))
+
             
-            # Question text
-            story.append(Paragraph(question.text, question_text_style))
+        elif question.question_type == 'tf':
+            # True/False options
+            story.append(Paragraph("(A) True", choice_style))
+            story.append(Paragraph("(B) False", choice_style))
+
             
-            # Handle different question types
-            if question.question_type == 'mcq':
-                # Multiple choice options
-                choices = question.choices.all()
-                if choices:
-                    for choice in choices:
-                        choice_text = f"({choice.choice_letter}) {choice.choice_text}"
-                        story.append(Paragraph(choice_text, choice_style))
-                
-                # Answer space for MCQ
-                story.append(Spacer(1, 10))
-                answer_text = "<b>Answer:</b> ___________"
-                story.append(Paragraph(answer_text, choice_style))
-                
-            elif question.question_type == 'tf':
-                # True/False options
-                story.append(Paragraph("(A) True", choice_style))
-                story.append(Paragraph("(B) False", choice_style))
-                story.append(Spacer(1, 10))
-                answer_text = "<b>Answer:</b> ___________"
-                story.append(Paragraph(answer_text, choice_style))
-                
-            elif question.question_type in ['sa', 'la']:
-                # Short Answer or Long Answer - provide answer space
-                story.append(Spacer(1, 10))
-                story.append(Paragraph("<b>Answer:</b>", choice_style))
-                
-                # Add answer lines based on question type
-                lines_count = 3 if question.question_type == 'sa' else 8
-                for i in range(lines_count):
-                    story.append(Spacer(1, 8))
-                    story.append(Paragraph('_' * 70, choice_style))
+        elif question.question_type in ['sa', 'la']:
+            # Short Answer or Long Answer
+            story.append(Spacer(1, 10))
+            story.append(Paragraph("<b>Answer:</b>", choice_style))
             
-            # Add spacing between questions
-            story.append(Spacer(1, 20))
-            
-            # Add page break after every 3-4 questions (depending on length)
-            if idx % 4 == 0 and idx < len(exam_questions):
-                story.append(PageBreak())
+            # Add answer lines
+            lines_count = 3 if question.question_type == 'sa' else 8
+            for i in range(lines_count):
+                story.append(Spacer(1, 8))
+                story.append(Paragraph('_' * 70, choice_style))
+        
+        # Spacing between questions
+        story.append(Spacer(1, 20))
+        
+        # Page break after every 4 questions
+        if question_count % 4 == 0 and question_count < len(sample_questions):
+            story.append(PageBreak())
     
     # Build PDF
     doc.build(story)
     
-    # Get the value of the BytesIO buffer and write it to the response
+    # Get PDF from buffer
     pdf = buffer.getvalue()
     buffer.close()
     
@@ -2044,32 +2302,164 @@ def print_exam_pdf(request, exam_id):
 
 
 @login_required
+def export_exam_questionnaire_docx(request, exam_id):
+    """Export questionnaire as a Word document (DOCX format)"""
+    from docx import Document
+    from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from django.utils import timezone
+    
+    # Get the exam and verify it belongs to this instructor
+    exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
+    
+    # Create a new Document
+    doc = Document()
+    
+    # Set default font
+    style = doc.styles['Normal']
+    font = style.font
+    font.name = 'Calibri'
+    font.size = Pt(11)
+    
+    # Add title
+    title = doc.add_paragraph()
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title_run = title.add_run(exam.title)
+    title_run.font.size = Pt(18)
+    title_run.font.bold = True
+    title_run.font.color.rgb = RGBColor(31, 41, 55)  # Dark gray
+    
+    # Add spacing
+    doc.add_paragraph()
+    
+    # Add sample questions
+    # Get sample questions
+    sample_questions = []
+    spec_cells = exam.template.specification_cells.all() if exam.template else []
+    for cell in spec_cells:
+        questions = cell.topic.questions.filter(
+            bloom_level=cell.bloom_level,
+            created_by=exam.created_by
+        ).order_by('id')[:cell.question_count]
+        sample_questions.extend(questions)
+    
+    if sample_questions:
+        for question_num, question in enumerate(sample_questions, 1):
+            # Add question with number
+            q_para = doc.add_paragraph()
+            q_run = q_para.add_run(f"{question_num}. {question.text}")
+            q_run.font.bold = True
+            
+            # Handle different question types
+            if question.question_type == 'mcq':
+                # Multiple choice options
+                choices = question.choices.all().order_by('choice_letter')
+                if choices:
+                    for choice in choices:
+                        doc.add_paragraph(
+                            f"{choice.choice_letter}. {choice.choice_text}"
+                        )
+            
+            elif question.question_type == 'tf':
+                # True/False options
+                doc.add_paragraph("A. True")
+                doc.add_paragraph("B. False")
+            
+            elif question.question_type in ['sa', 'la']:
+                # Short Answer or Long Answer
+                doc.add_paragraph()
+                lines_count = 5 if question.question_type == 'sa' else 10
+                for i in range(lines_count):
+                    doc.add_paragraph('_' * 80)
+            
+            # Add spacing between questions
+            doc.add_paragraph()
+    else:
+        doc.add_paragraph('No sample questions available for this exam.')
+    
+    # Add footer with generation info
+    doc.add_page_break()
+    footer_para = doc.add_paragraph()
+    footer_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    footer_run = footer_para.add_run(
+        f"This questionnaire was generated on {timezone.now().strftime('%B %d, %Y at %I:%M %p')}"
+    )
+    footer_run.font.size = Pt(9)
+    footer_run.font.italic = True
+    footer_run.font.color.rgb = RGBColor(107, 114, 128)
+    
+    # Save to BytesIO
+    from io import BytesIO
+    buffer = BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+    
+    # Create response
+    safe_title = "".join(c for c in exam.title if c.isalnum() or c in (' ', '-', '_')).rstrip()
+    safe_title = safe_title.replace(' ', '_')
+    
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{safe_title}_Questionnaire_{timezone.now().strftime("%Y%m%d")}.docx"'
+    
+    return response
+
+
+@login_required
 def print_answer_key_pdf(request, exam_id):
     """Generate a printable PDF answer key for an exam"""
     exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
 
-    # If answer_key is empty, try to build it on the fly
-    answer_key = exam.answer_key or {}
+    # Get answer key from the first student's attempt (since questions are randomized per student)
+    first_attempt = exam.attempts.filter(is_submitted=True).first()
+    answer_key = first_attempt.answer_key if first_attempt else {}
+    
     if not answer_key:
-        # Build from exam questions (ensure sequential numbering)
-        for idx, eq in enumerate(exam.exam_questions.select_related('question').order_by('order'), start=1):
-            q = eq.question
-            qtype = q.question_type
-            entry = {
-                'question_id': q.id,
-                'type': qtype,
-                'correct_choices': [],
-                'correct_text': None
-            }
-            if qtype in ['mcq', 'tf']:
-                correct_letters = list(q.choices.filter(is_correct=True).values_list('choice_letter', flat=True))
-                entry['correct_choices'] = list(correct_letters)
-            else:
-                # include canonical SA/LA answer if present
-                entry['correct_text'] = getattr(q, 'answer_text', None)
-
-            # store by sequential question number to avoid gaps
-            answer_key[str(idx)] = entry
+        # If no answer key exists, return a message to the instructor
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.enums import TA_CENTER
+        from io import BytesIO
+        
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=letter)
+        story = []
+        styles = getSampleStyleSheet()
+        
+        message_style = ParagraphStyle(
+            'MessageStyle',
+            parent=styles['Normal'],
+            fontSize=12,
+            alignment=TA_CENTER,
+            spaceAfter=20,
+            textColor='red'
+        )
+        
+        story.append(Spacer(1, 1))
+        story.append(Paragraph(
+            "No Answer Key Available",
+            message_style
+        ))
+        story.append(Spacer(1, 12))
+        story.append(Paragraph(
+            "Since exam questions are randomized per student, answer keys are generated dynamically when each student takes the exam. "
+            "An answer key will be available after the first student completes the exam.",
+            styles['Normal']
+        ))
+        
+        doc.build(story)
+        pdf = buffer.getvalue()
+        buffer.close()
+        
+        response = HttpResponse(pdf, content_type='application/pdf')
+        safe_title = "".join(c for c in exam.title if c.isalnum() or c in (' ', '-', '_')).rstrip().replace(' ', '_')
+        response['Content-Disposition'] = f'attachment; filename="{safe_title}_AnswerKey_NotAvailable.pdf"'
+        return response
+    
+    # Answer key is already populated from stored data, no need to rebuild
 
     # Generate a simple PDF listing question numbers and answers
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
@@ -2123,7 +2513,9 @@ def print_answer_key_pdf(request, exam_id):
 def view_answer_key(request, exam_id):
     """Render an inline instructor view of the answer key"""
     exam = get_object_or_404(Exam, id=exam_id, created_by=request.user)
-    answer_key = exam.answer_key or {}
+    # Get answer key from the first student's attempt (since questions are randomized per student)
+    first_attempt = exam.attempts.filter(is_submitted=True).first()
+    answer_key = first_attempt.answer_key if first_attempt else {}
 
     key_items = []
 
@@ -2137,33 +2529,32 @@ def view_answer_key(request, exam_id):
             except Exception:
                 continue
 
-    # Iterate exam questions in order and prepare display items
-    for idx, eq in enumerate(exam.exam_questions.select_related('question').order_by('order'), start=1):
-        q = eq.question
-        entry = qmap.get(q.id) if qmap else answer_key.get(str(idx))
-        display = ''
-        qtype = None
-        if entry:
+    # Since questions are now randomized per student, show answer key from stored exam.answer_key
+    # If no answer key is stored, display message
+    if not answer_key:
+        key_items.append({
+            'order': '-',
+            'question_id': '-',
+            'display': 'No answer key available. Answer keys are generated when students take the exam.',
+            'type': 'info'
+        })
+    else:
+        # Iterate stored answer key entries and prepare display items
+        for idx, (order_str, entry) in enumerate(sorted(answer_key.items(), key=lambda x: int(x[0]) if x[0].isdigit() else float('inf')), start=1):
+            q_id = entry.get('question_id')
+            display = ''
             qtype = entry.get('type')
             if qtype in ['mcq', 'tf']:
                 choices = entry.get('correct_choices') or []
                 display = ', '.join(choices) if choices else 'N/A'
             else:
-                display = entry.get('correct_text') or getattr(q, 'answer_text', 'N/A')
-        else:
-            # Fallback: try to infer from question model
-            qtype = q.question_type
-            if qtype in ['mcq', 'tf']:
-                correct = q.choices.filter(is_correct=True).values_list('choice_letter', flat=True)
-                display = ', '.join(list(correct)) if correct else 'N/A'
-            else:
-                display = getattr(q, 'answer_text', 'N/A')
+                display = entry.get('correct_text') or 'N/A'
 
-        key_items.append({
-            'number': idx,
-            'type': qtype,
-            'correct_display': display
-        })
+            key_items.append({
+                'number': idx,
+                'type': qtype,
+                'correct_display': display
+            })
 
     return render(request, 'exams/answer_key.html', {
         'exam': exam,
@@ -2200,6 +2591,11 @@ def item_analysis(request, exam_id):
     analysis_data = []
     total_attempts = attempts.count()
     
+    # Calculate students passed and failed based on passing score
+    passing_score = exam.passing_score
+    students_passed = attempts.filter(score__gte=passing_score).count()
+    students_failed = attempts.filter(score__lt=passing_score).count()
+    
     for exam_question in exam_questions:
         question = exam_question.question
         
@@ -2214,18 +2610,48 @@ def item_analysis(request, exam_id):
         incorrect_count = question_attempts.filter(is_correct=False).count()
         unanswered_count = total_attempts - question_attempts.count()
         
-        # Calculate difficulty index (percentage who got it correct)
-        difficulty_index = (correct_count / total_attempts * 100) if total_attempts > 0 else 0
+        # Calculate upper 27% and lower 27% groups
+        sorted_attempts = attempts.order_by('-score')
+        twenty_seven_percent = max(1, int(total_attempts * 0.27))
         
-        # Determine difficulty level
-        if difficulty_index >= 80:
-            difficulty_level = 'Easy'
+        upper_27_group = sorted_attempts[:twenty_seven_percent]
+        lower_27_group = sorted_attempts[total_attempts - twenty_seven_percent:]
+        
+        # Count correct in upper 27%
+        upper_27_correct = AttemptItem.objects.filter(
+            attempt__in=upper_27_group,
+            question=question,
+            is_correct=True
+        ).count()
+        
+        # Count correct in lower 27%
+        lower_27_correct = AttemptItem.objects.filter(
+            attempt__in=lower_27_group,
+            question=question,
+            is_correct=True
+        ).count()
+        
+        # Calculate difficulty index: (RU + RL) / Total students in 27% groups
+        # Where RU = correct upper 27%, RL = correct lower 27%
+        total_27_students = twenty_seven_percent * 2
+        total_27_correct = upper_27_correct + lower_27_correct
+        difficulty_index = (total_27_correct / total_27_students) if total_27_students > 0 else 0
+        
+        # Determine difficulty level and range
+        if difficulty_index >= 0.81:
+            difficulty_level = 'Very Easy'
             difficulty_class = 'text-green-600'
-        elif difficulty_index >= 60:
+        elif difficulty_index >= 0.60:
+            difficulty_level = 'Easy'
+            difficulty_class = 'text-green-500'
+        elif difficulty_index >= 0.41:
             difficulty_level = 'Moderate'
             difficulty_class = 'text-yellow-600'
-        else:
+        elif difficulty_index >= 0.21:
             difficulty_level = 'Difficult'
+            difficulty_class = 'text-orange-600'
+        else:
+            difficulty_level = 'Very Difficult'
             difficulty_class = 'text-red-600'
         
         # Analysis for MCQ questions
@@ -2261,34 +2687,35 @@ def item_analysis(request, exam_id):
             else:
                 incorrect_students.append(student_info)
         
-        # Calculate discrimination index (if we have enough data)
+        # Calculate discrimination index using DI = (RU - RL) / (0.5 × Total students in 27% groups)
+        # RU = Right answers Upper 27% group, RL = Right answers Lower 27% group
         discrimination_index = None
-        if total_attempts >= 10:  # Need reasonable sample size
-            # Get top and bottom 27% of performers
-            sorted_attempts = attempts.order_by('-score')
-            top_27_percent = int(total_attempts * 0.27)
-            bottom_27_percent = int(total_attempts * 0.27)
+        discrimination_level = 'Insufficient Data'
+        discrimination_range = 'N/A'
+        discrimination_evaluation = 'Need more attempts for analysis'
+        
+        if total_27_students > 0:
+            # Calculate DI = (RU - RL) / (0.5 × Total students in 27% groups)
+            # Where RU = correct upper 27%, RL = correct lower 27%
+            discrimination_index = round((upper_27_correct - lower_27_correct) / (0.5 * total_27_students), 4)
             
-            if top_27_percent > 0 and bottom_27_percent > 0:
-                top_performers = sorted_attempts[:top_27_percent]
-                bottom_performers = sorted_attempts.reverse()[:bottom_27_percent]
-                
-                top_correct = AttemptItem.objects.filter(
-                    attempt__in=top_performers,
-                    question=question,
-                    is_correct=True
-                ).count()
-                
-                bottom_correct = AttemptItem.objects.filter(
-                    attempt__in=bottom_performers,
-                    question=question,
-                    is_correct=True
-                ).count()
-                
-                # Discrimination index = (Top correct % - Bottom correct %)
-                top_percentage = (top_correct / top_27_percent * 100) if top_27_percent > 0 else 0
-                bottom_percentage = (bottom_correct / bottom_27_percent * 100) if bottom_27_percent > 0 else 0
-                discrimination_index = round(top_percentage - bottom_percentage, 1)
+            # Determine discrimination level, range, and evaluation
+            if discrimination_index >= 0.40:
+                discrimination_level = 'Very Good Item'
+                discrimination_range = '0.40 and up'
+                discrimination_evaluation = 'Very good item'
+            elif discrimination_index >= 0.30:
+                discrimination_level = 'Reasonably Good'
+                discrimination_range = '0.30-0.39'
+                discrimination_evaluation = 'Reasonably good item but possibly subject to improvement'
+            elif discrimination_index >= 0.20:
+                discrimination_level = 'Marginal Item'
+                discrimination_range = '0.20-0.29'
+                discrimination_evaluation = 'Marginal item, usually needing and being subject to improvement'
+            else:
+                discrimination_level = 'Poor Item'
+                discrimination_range = 'Below 0.19'
+                discrimination_evaluation = 'Poor item, to be rejected or improved by revision'
         
         analysis_data.append({
             'question': question,
@@ -2297,19 +2724,30 @@ def item_analysis(request, exam_id):
             'correct_count': correct_count,
             'incorrect_count': incorrect_count,
             'unanswered_count': unanswered_count,
-            'difficulty_index': round(difficulty_index, 1),
+            'difficulty_index': round(difficulty_index, 6),
             'difficulty_level': difficulty_level,
             'difficulty_class': difficulty_class,
             'discrimination_index': discrimination_index,
+            'discrimination_level': discrimination_level,
+            'discrimination_range': discrimination_range,
+            'discrimination_evaluation': discrimination_evaluation,
             'choice_analysis': choice_analysis,
             'correct_students': correct_students,
             'incorrect_students': incorrect_students,
+            'upper_27_total': len(upper_27_group),
+            'upper_27_correct': upper_27_correct,
+            'upper_27_incorrect': len(upper_27_group) - upper_27_correct,
+            'lower_27_total': len(lower_27_group),
+            'lower_27_correct': lower_27_correct,
+            'lower_27_incorrect': len(lower_27_group) - lower_27_correct,
         })
     
     context = {
         'exam': exam,
         'analysis_data': analysis_data,
         'total_attempts': total_attempts,
+        'students_passed': students_passed,
+        'students_failed': students_failed,
         'exam_questions_count': exam_questions.count(),
         'view_mode': view_mode,
     }
@@ -2365,40 +2803,74 @@ def export_item_analysis(request, exam_id):
         # Calculate difficulty index
         difficulty_index = (correct_count / total_attempts * 100) if total_attempts > 0 else 0
         
-        # Determine difficulty level
-        if difficulty_index >= 80:
-            difficulty_level = 'Easy'
+        # Determine difficulty level and range
+        if difficulty_index >= 81:
+            difficulty_level = 'Very Easy'
+            difficulty_range = '0.81-1.00'
         elif difficulty_index >= 60:
+            difficulty_level = 'Easy'
+            difficulty_range = '0.60-0.80'
+        elif difficulty_index >= 41:
             difficulty_level = 'Moderate'
-        else:
+            difficulty_range = '0.41-0.60'
+        elif difficulty_index >= 21:
             difficulty_level = 'Difficult'
+            difficulty_range = '0.21-0.40'
+        else:
+            difficulty_level = 'Very Difficult'
+            difficulty_range = '0.00-0.20'
         
-        # Calculate discrimination index if enough data
+        # Calculate discrimination index using DI = (RU - RL) / (1/2 T)
+        # RU = Right answers Upper group, RL = Right answers Lower group, T = Total test takers
         discrimination_index = None
-        if total_attempts >= 10:
+        discrimination_level = 'Insufficient Data'
+        discrimination_range = 'N/A'
+        discrimination_evaluation = 'Need more attempts for analysis'
+        
+        if total_attempts >= 6:  # Minimum 6 attempts needed (3 in each group)
             sorted_attempts = attempts.order_by('-score')
-            top_27_percent = int(total_attempts * 0.27)
-            bottom_27_percent = int(total_attempts * 0.27)
+            half_count = total_attempts // 2
             
-            if top_27_percent > 0 and bottom_27_percent > 0:
-                top_performers = sorted_attempts[:top_27_percent]
-                bottom_performers = sorted_attempts.reverse()[:bottom_27_percent]
+            if half_count > 0:
+                # Upper group (top 50%)
+                upper_group = sorted_attempts[:half_count]
+                # Lower group (bottom 50%)
+                lower_group = sorted_attempts[half_count:]
                 
-                top_correct = AttemptItem.objects.filter(
-                    attempt__in=top_performers,
+                # Count correct answers in each group
+                upper_correct = AttemptItem.objects.filter(
+                    attempt__in=upper_group,
                     question=question,
                     is_correct=True
                 ).count()
                 
-                bottom_correct = AttemptItem.objects.filter(
-                    attempt__in=bottom_performers,
+                lower_correct = AttemptItem.objects.filter(
+                    attempt__in=lower_group,
                     question=question,
                     is_correct=True
                 ).count()
                 
-                top_percentage = (top_correct / top_27_percent * 100) if top_27_percent > 0 else 0
-                bottom_percentage = (bottom_correct / bottom_27_percent * 100) if bottom_27_percent > 0 else 0
-                discrimination_index = round(top_percentage - bottom_percentage, 1)
+                # Calculate DI = (RU - RL) / (1/2 T)
+                discrimination_index = ((upper_correct - lower_correct) / half_count) * 100
+                discrimination_index = round(discrimination_index, 1)
+                
+                # Determine discrimination level, range, and evaluation based on the image
+                if discrimination_index >= 40:
+                    discrimination_level = 'Very Good Item'
+                    discrimination_range = '0.40 and up'
+                    discrimination_evaluation = 'Very good item'
+                elif discrimination_index >= 30:
+                    discrimination_level = 'Reasonably Good'
+                    discrimination_range = '0.30-0.39'
+                    discrimination_evaluation = 'Reasonably good item but possibly subject to improvement'
+                elif discrimination_index >= 20:
+                    discrimination_level = 'Marginal Item'
+                    discrimination_range = '0.20-0.29'
+                    discrimination_evaluation = 'Marginal item, usually needing and being subject to improvement'
+                else:
+                    discrimination_level = 'Poor Item'
+                    discrimination_range = 'Below 0.19'
+                    discrimination_evaluation = 'Poor item, to be rejected or improved by revision'
         
         # Choice analysis for MCQ
         choice_distribution = {}
@@ -2426,7 +2898,11 @@ def export_item_analysis(request, exam_id):
             'unanswered_count': unanswered_count,
             'difficulty_index': round(difficulty_index, 1),
             'difficulty_level': difficulty_level,
+            'difficulty_range': difficulty_range,
             'discrimination_index': discrimination_index,
+            'discrimination_level': discrimination_level,
+            'discrimination_range': discrimination_range,
+            'discrimination_evaluation': discrimination_evaluation,
             'choice_distribution': choice_distribution
         })
     
@@ -2462,7 +2938,8 @@ def export_item_analysis(request, exam_id):
         header = [
             'Question Order', 'Question Text', 'Topic', 'Bloom Level', 'Question Type',
             'Total Attempts', 'Correct Count', 'Incorrect Count', 'Unanswered Count',
-            'Difficulty Index (%)', 'Difficulty Level', 'Discrimination Index (%)'
+            'Difficulty Index (%)', 'Difficulty Level', 'Difficulty Range',
+            'Discrimination Index (%)', 'Discrimination Level', 'Discrimination Range', 'Item Evaluation'
         ]
         
         # Add choice columns for MCQ questions
@@ -2487,7 +2964,11 @@ def export_item_analysis(request, exam_id):
                 item['unanswered_count'],
                 item['difficulty_index'],
                 item['difficulty_level'],
-                item['discrimination_index'] if item['discrimination_index'] is not None else 'N/A'
+                item['difficulty_range'],
+                item['discrimination_index'] if item['discrimination_index'] is not None else 'N/A',
+                item['discrimination_level'],
+                item['discrimination_range'],
+                item['discrimination_evaluation']
             ]
             
             # Add choice data
@@ -2540,11 +3021,21 @@ def export_item_analysis_pdf(request, exam_id):
         messages.error(request, 'No completed attempts found for this exam.')
         return redirect('exams:item_analysis', exam_id=exam.id)
     
-    # Get all questions in the exam
-    exam_questions = exam.exam_questions.select_related(
-        'question__topic', 
-        'question__bloom_level'
-    ).prefetch_related('question__choices').order_by('order')
+    # Since questions are randomized per student, we need to analyze questions across all attempts
+    # Collect all unique questions that appeared in student attempts
+    all_question_ids = set()
+    for attempt in attempts:
+        attempt_question_ids = attempt.items.values_list('question_id', flat=True)
+        all_question_ids.update(attempt_question_ids)
+    
+    # Get the question objects
+    from testbank.models import Question
+    exam_questions_list = list(Question.objects.filter(
+        id__in=all_question_ids
+    ).select_related(
+        'topic', 
+        'bloom_level'
+    ).prefetch_related('choices'))
     
     total_attempts = attempts.count()
     
@@ -2601,40 +3092,84 @@ def export_item_analysis_pdf(request, exam_id):
         fontName='Helvetica-Bold'
     )
     
-    # Title page
-    story.append(Paragraph("Item Analysis Report", title_style))
-    story.append(Paragraph(f"Exam: {exam.title}", subtitle_style))
-    story.append(Spacer(1, 20))
+    # Custom header with institution and exam details
+    header_style_center = ParagraphStyle(
+        'HeaderCenter',
+        parent=styles['Normal'],
+        fontSize=12,
+        spaceAfter=3,
+        alignment=TA_CENTER,
+        fontName='Helvetica-Bold'
+    )
     
-    # Report info table
-    report_info_data = [
-        ['Report Generated:', timezone.now().strftime('%B %d, %Y at %I:%M %p')],
-        ['Instructor:', request.user.get_full_name() or request.user.username],
-        ['Total Attempts:', str(total_attempts)],
-        ['Total Questions:', str(exam_questions.count())],
-        ['Exam Description:', exam.description or 'No description provided']
-    ]
+    header_style_normal = ParagraphStyle(
+        'HeaderNormal',
+        parent=styles['Normal'],
+        fontSize=11,
+        spaceAfter=2,
+        alignment=TA_CENTER,
+        fontName='Helvetica'
+    )
     
-    report_info_table = Table(report_info_data, colWidths=[2.5*inch, 4*inch])
-    report_info_table.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#F7FAFC')]),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#E2E8F0'))
+    # Institution Header with Logos
+    from django.conf import settings
+    from django.templatetags.static import static
+    import os
+    
+    # Build correct logo paths
+    logo_dir = os.path.join(settings.BASE_DIR, 'static', 'logo')
+    jh_logo_path = os.path.join(logo_dir, 'jh_logo.jpg')
+    crim_logo_path = os.path.join(logo_dir, 'crim_logo.jpg')
+    
+    # Create header content with logos
+    header_content_cells = [Spacer(1, 1), Spacer(1, 1), Spacer(1, 1)]
+    
+    # Left logo
+    if os.path.exists(jh_logo_path):
+        try:
+            jh_logo = Image(jh_logo_path, width=0.9*inch, height=0.9*inch)
+            header_content_cells[0] = jh_logo
+        except Exception as e:
+            print(f"Error loading JH logo: {e}")
+    
+    # Center text
+    center_text = f"""
+    <b>J.H Cerilles State College</b><br/>
+    <font size=10>Dumingag Campus</font><br/>
+    <font size=11><b>School of Criminal Justice Education</b></font><br/>
+    <font size=10>{exam.template.name if exam.template else 'Course'}</font><br/>
+    <font size=10>{exam.course.class_code if exam.course and exam.course.class_code else exam.title}</font>
+    """
+    
+    header_content_cells[1] = Paragraph(center_text, header_style_center)
+    
+    # Right logo
+    if os.path.exists(crim_logo_path):
+        try:
+            crim_logo = Image(crim_logo_path, width=0.9*inch, height=0.9*inch)
+            header_content_cells[2] = crim_logo
+        except Exception as e:
+            print(f"Error loading CRIM logo: {e}")
+    
+    # Create header table
+    header_table = Table([header_content_cells], colWidths=[1.2*inch, 4*inch, 1.2*inch])
+    
+    header_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
     ]))
     
-    story.append(report_info_table)
-    story.append(Spacer(1, 30))
+    story.append(header_table)
+    story.append(Spacer(1, 12))
     
     # Generate analysis data and create charts
     analysis_data = []
     difficulty_data = []
     discrimination_data = []
     
-    for exam_question in exam_questions:
-        question = exam_question.question
+    for question in exam_questions_list:
         
         # Get all attempt items for this question
         question_attempts = AttemptItem.objects.filter(
@@ -2647,43 +3182,55 @@ def export_item_analysis_pdf(request, exam_id):
         incorrect_count = question_attempts.filter(is_correct=False).count()
         unanswered_count = total_attempts - question_attempts.count()
         
-        # Calculate difficulty index
-        difficulty_index = (correct_count / total_attempts * 100) if total_attempts > 0 else 0
-        
-        # Determine difficulty level
-        if difficulty_index >= 80:
-            difficulty_level = 'Easy'
-        elif difficulty_index >= 60:
-            difficulty_level = 'Moderate'
-        else:
-            difficulty_level = 'Difficult'
-        
-        # Calculate discrimination index if enough data
+        # Calculate difficulty index and discrimination index if enough data
         discrimination_index = None
+        
         if total_attempts >= 10:
             sorted_attempts = attempts.order_by('-score')
-            top_27_percent = int(total_attempts * 0.27)
-            bottom_27_percent = int(total_attempts * 0.27)
+            top_27_count = max(1, int(total_attempts * 0.27))
+            bottom_27_count = max(1, int(total_attempts * 0.27))
             
-            if top_27_percent > 0 and bottom_27_percent > 0:
-                top_performers = sorted_attempts[:top_27_percent]
-                bottom_performers = sorted_attempts.reverse()[:bottom_27_percent]
+            if top_27_count > 0 and bottom_27_count > 0:
+                top_performers = list(sorted_attempts[:top_27_count])
+                bottom_performers = list(reversed(list(sorted_attempts)[-bottom_27_count:]))
                 
+                # Count correct in upper 27%
                 top_correct = AttemptItem.objects.filter(
                     attempt__in=top_performers,
                     question=question,
                     is_correct=True
                 ).count()
                 
+                # Count correct in lower 27%
                 bottom_correct = AttemptItem.objects.filter(
                     attempt__in=bottom_performers,
                     question=question,
                     is_correct=True
                 ).count()
                 
-                top_percentage = (top_correct / top_27_percent * 100) if top_27_percent > 0 else 0
-                bottom_percentage = (bottom_correct / bottom_27_percent * 100) if bottom_27_percent > 0 else 0
-                discrimination_index = round(top_percentage - bottom_percentage, 1)
+                # Total students in 27% groups only
+                total_27_percent = top_27_count + bottom_27_count
+                
+                # Difficulty Index (p) = (Correct Upper + Correct Lower) / (Total students in 27% groups)
+                difficulty_index = (top_correct + bottom_correct) / total_27_percent if total_27_percent > 0 else 0
+                
+                # Discrimination Index (D) = (Correct Upper - Correct Lower) / (0.5 × Total students in 27% groups)
+                discrimination_index = round((top_correct - bottom_correct) / (0.5 * total_27_percent), 4)
+        else:
+            # If not enough data, calculate simple difficulty index
+            difficulty_index = (correct_count / total_attempts) if total_attempts > 0 else 0
+        
+        # Determine difficulty level
+        if difficulty_index >= 0.81:
+            difficulty_level = 'Very Easy'
+        elif difficulty_index >= 0.60:
+            difficulty_level = 'Easy'
+        elif difficulty_index >= 0.41:
+            difficulty_level = 'Moderate'
+        elif difficulty_index >= 0.21:
+            difficulty_level = 'Difficult'
+        else:
+            difficulty_level = 'Very Difficult'
         
         # Choice analysis for MCQ
         choice_distribution = {}
@@ -2700,13 +3247,13 @@ def export_item_analysis_pdf(request, exam_id):
                 }
         
         analysis_item = {
-            'question_order': exam_question.order,
+            'question_order': exam_questions_list.index(question) + 1,
             'question': question,
             'total_attempts': total_attempts,
             'correct_count': correct_count,
             'incorrect_count': incorrect_count,
             'unanswered_count': unanswered_count,
-            'difficulty_index': round(difficulty_index, 1),
+            'difficulty_index': difficulty_index,
             'difficulty_level': difficulty_level,
             'discrimination_index': discrimination_index,
             'choice_distribution': choice_distribution
@@ -2717,104 +3264,133 @@ def export_item_analysis_pdf(request, exam_id):
         if discrimination_index is not None:
             discrimination_data.append(discrimination_index)
     
-    # Create summary statistics chart
-    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(12, 10))
-    fig.suptitle('Item Analysis Summary', fontsize=16, fontweight='bold')
+
     
-    # Difficulty distribution
-    difficulty_levels = ['Easy (≥80%)', 'Moderate (60-79%)', 'Difficult (<60%)']
-    difficulty_counts = [
-        sum(1 for d in difficulty_data if d >= 80),
-        sum(1 for d in difficulty_data if 60 <= d < 80),
-        sum(1 for d in difficulty_data if d < 60)
-    ]
-    colors_pie = ['#48BB78', '#ED8936', '#F56565']
-    ax1.pie(difficulty_counts, labels=difficulty_levels, colors=colors_pie, autopct='%1.1f%%')
-    ax1.set_title('Question Difficulty Distribution')
+    # Item Analysis Table
+    # Create title
+    title_para = Paragraph("ITEM ANALYSIS", ParagraphStyle(
+        'ItemAnalysisTableTitle',
+        parent=styles['Heading1'],
+        fontSize=14,
+        spaceAfter=2,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor('#2D3748'),
+        fontName='Helvetica-Bold'
+    ))
+    story.append(title_para)
+    story.append(Spacer(1, 6))
+
+    # Calculate upper and lower 27% groups based on scores
+    sorted_attempts = attempts.order_by('-score')
+    top_27_count = max(1, int(total_attempts * 0.27))
+    bottom_27_count = max(1, int(total_attempts * 0.27))
     
-    # Difficulty histogram
-    ax2.hist(difficulty_data, bins=10, color='#4299E1', alpha=0.7, edgecolor='black')
-    ax2.set_xlabel('Difficulty Index (%)')
-    ax2.set_ylabel('Number of Questions')
-    ax2.set_title('Difficulty Index Distribution')
-    ax2.axvline(x=80, color='red', linestyle='--', alpha=0.7, label='Easy Threshold')
-    ax2.axvline(x=60, color='orange', linestyle='--', alpha=0.7, label='Moderate Threshold')
-    ax2.legend()
+    top_performers = list(sorted_attempts[:top_27_count])
+    bottom_performers = list(reversed(list(sorted_attempts)[-bottom_27_count:]))
     
-    # Discrimination scatter plot
-    if discrimination_data:
-        question_numbers = [i+1 for i, item in enumerate(analysis_data) if item['discrimination_index'] is not None]
-        ax3.scatter(question_numbers, discrimination_data, color='#9F7AEA', alpha=0.7)
-        ax3.set_xlabel('Question Number')
-        ax3.set_ylabel('Discrimination Index (%)')
-        ax3.set_title('Question Discrimination Indices')
-        ax3.axhline(y=30, color='green', linestyle='--', alpha=0.7, label='Excellent (≥30%)')
-        ax3.axhline(y=20, color='orange', linestyle='--', alpha=0.7, label='Good (≥20%)')
-        ax3.axhline(y=10, color='red', linestyle='--', alpha=0.7, label='Fair (≥10%)')
-        ax3.legend()
-    else:
-        ax3.text(0.5, 0.5, 'Insufficient data\nfor discrimination\nanalysis', 
-                ha='center', va='center', transform=ax3.transAxes, fontsize=12)
-        ax3.set_title('Question Discrimination Indices')
+    # Comprehensive Item Analysis Table
     
-    # Response rate chart
-    avg_correct = np.mean([item['correct_count'] for item in analysis_data])
-    avg_incorrect = np.mean([item['incorrect_count'] for item in analysis_data])
-    avg_unanswered = np.mean([item['unanswered_count'] for item in analysis_data])
-    
-    response_labels = ['Correct', 'Incorrect', 'Unanswered']
-    response_values = [avg_correct, avg_incorrect, avg_unanswered]
-    response_colors = ['#48BB78', '#F56565', '#A0AEC0']
-    
-    ax4.bar(response_labels, response_values, color=response_colors)
-    ax4.set_ylabel('Average Count')
-    ax4.set_title('Average Response Distribution')
-    
-    plt.tight_layout()
-    
-    # Save chart to buffer
-    chart_buffer = BytesIO()
-    plt.savefig(chart_buffer, format='png', dpi=300, bbox_inches='tight')
-    chart_buffer.seek(0)
-    plt.close()
-    
-    # Add chart to PDF
-    story.append(Paragraph("Statistical Overview", header_style))
-    chart_image = Image(chart_buffer, width=7*inch, height=5.8*inch)
-    story.append(chart_image)
-    story.append(PageBreak())
-    
-    # Summary statistics table
-    story.append(Paragraph("Summary Statistics", header_style))
-    
-    summary_data = [
-        ['Metric', 'Value', 'Interpretation'],
-        ['Total Questions', str(len(analysis_data)), 'Number of questions analyzed'],
-        ['Average Difficulty', f"{np.mean(difficulty_data):.1f}%", 'Overall question difficulty'],
-        ['Easiest Question', f"Q{difficulty_data.index(max(difficulty_data)) + 1} ({max(difficulty_data):.1f}%)", 'Highest success rate'],
-        ['Hardest Question', f"Q{difficulty_data.index(min(difficulty_data)) + 1} ({min(difficulty_data):.1f}%)", 'Lowest success rate'],
+    # Create comprehensive table data
+    comprehensive_table_data = [
+        [
+            'Item',
+            'Upper 27%\nNo. of Students',
+            'Upper 27%\nNo. Incorrect',
+            'Upper 27%\nNo. Correct',
+            'Lower 27%\nNo. of Students',
+            'Lower 27%\nNo. Incorrect',
+            'Lower 27%\nNo. Correct',
+            'Difficulty\nIndex (p)',
+            'Difficulty\nLevel',
+            'Discrimination\nIndex (D)'
+        ]
     ]
     
-    if discrimination_data:
-        summary_data.extend([
-            ['Average Discrimination', f"{np.mean(discrimination_data):.1f}%", 'Overall question discrimination'],
-            ['Best Discriminator', f"Q{[i+1 for i, item in enumerate(analysis_data) if item['discrimination_index'] == max(discrimination_data)][0]} ({max(discrimination_data):.1f}%)", 'Best at distinguishing high/low performers']
+    for item in analysis_data:
+        question = item['question']
+        question_order = item['question_order']
+        
+        # Upper 27% calculations
+        top_attempts = AttemptItem.objects.filter(
+            attempt__in=top_performers,
+            question=question
+        )
+        upper_total = top_attempts.count()
+        upper_correct = top_attempts.filter(is_correct=True).count()
+        upper_incorrect = top_attempts.filter(is_correct=False).count()
+        
+        # Lower 27% calculations
+        bottom_attempts = AttemptItem.objects.filter(
+            attempt__in=bottom_performers,
+            question=question
+        )
+        lower_total = bottom_attempts.count()
+        lower_correct = bottom_attempts.filter(is_correct=True).count()
+        lower_incorrect = bottom_attempts.filter(is_correct=False).count()
+        
+        # Get overall metrics
+        difficulty_level = item['difficulty_level']
+        difficulty_proportion = item['difficulty_index']
+        discrimination = item['discrimination_index']
+        
+        # Format discrimination index
+        if discrimination is None:
+            disc_text = 'N/A'
+        else:
+            disc_text = f"{discrimination:.4f}"
+        
+        comprehensive_table_data.append([
+            str(question_order),
+            str(top_27_count),
+            str(upper_incorrect),
+            str(upper_correct),
+            str(bottom_27_count),
+            str(lower_incorrect),
+            str(lower_correct),
+            f"{difficulty_proportion:.6f}",
+            difficulty_level,
+            disc_text
         ])
     
-    summary_table = Table(summary_data, colWidths=[2*inch, 1.5*inch, 3*inch])
-    summary_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4A5568')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+    # Create comprehensive table
+    comprehensive_table = Table(
+        comprehensive_table_data,
+        colWidths=[0.5*inch, 0.9*inch, 0.9*inch, 0.9*inch, 0.9*inch, 0.9*inch, 0.9*inch, 0.85*inch, 0.85*inch, 0.85*inch]
+    )
+    
+    comprehensive_table.setStyle(TableStyle([
+        # Header styling
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#FFFF00')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 8),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, 0), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, 0), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
+        
+        # Data rows styling
         ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F7FAFC')]),
-        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#E2E8F0'))
+        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('ALIGN', (0, 1), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 1), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 1), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 4),
+        
+        # Alternating row colors
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F5F5F5')]),
+        
+        # Section colors for visual grouping
+        ('BACKGROUND', (1, 1), (3, -1), colors.HexColor('#E8F5E9')),  # Upper 27% - green tint
+        ('BACKGROUND', (4, 1), (6, -1), colors.HexColor('#FFEBEE')),  # Lower 27% - red tint
+        ('BACKGROUND', (7, 1), (-1, -1), colors.HexColor('#F0F8FF')), # Overall metrics - blue tint
+        
+        # Grid
+        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#333333')),
     ]))
     
-    story.append(summary_table)
-    story.append(Spacer(1, 20))
+    story.append(comprehensive_table)
+    story.append(Spacer(1, 10))
     
     # Question-by-question analysis
     story.append(PageBreak())
@@ -2920,6 +3496,31 @@ def export_item_analysis_pdf(request, exam_id):
     for i, rec in enumerate(recommendations, 1):
         story.append(Paragraph(f"{i}. {rec}", styles['Normal']))
         story.append(Spacer(1, 10))
+    
+    # Add Signature Section
+    story.append(Spacer(1, 40))
+    
+    # Create signature table
+    signature_data = [
+        ['', '', ''],
+        ['_' * 35, '', '_' * 20],
+        ['Signature of Instructor', '', 'Date'],
+        ['', '', ''],
+        ['_' * 35, '', ''],
+        ['Printed Name of Instructor', '', '']
+    ]
+    
+    signature_table = Table(signature_data, colWidths=[2.8*inch, 0.8*inch, 2.2*inch])
+    signature_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+    ]))
+    
+    story.append(signature_table)
     
     # Build PDF
     doc.build(story)

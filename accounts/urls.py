@@ -18,6 +18,7 @@ urlpatterns = [
     path('add-instructor/', views.add_instructor, name='add_instructor'),
     path('add-student/', views.add_student, name='add_student'),
     path('register/', views.register, name='register'),
+    path('register-instructor/', views.instructor_register, name='register_instructor'),
     path('pending-registrations/', views.pending_registrations, name='pending_registrations'),
     path('pending-registrations/<int:user_id>/approve/', views.approve_registration, name='approve_registration'),
     path('pending-registrations/<int:user_id>/reject/', views.reject_registration, name='reject_registration'),

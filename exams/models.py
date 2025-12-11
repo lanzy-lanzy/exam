@@ -12,6 +12,8 @@ class Exam(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     scheduled_at = models.DateTimeField(null=True, blank=True)
     duration_minutes = models.IntegerField(default=60)
+    passing_score = models.DecimalField(max_digits=5, decimal_places=2, default=75.00, help_text="Minimum score required to pass (percentage)")
+    violation_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=2.00, help_text="Percentage deducted per violation (e.g., tab switch, face detection)")
     is_active = models.BooleanField(default=True)
     # Store answer key as JSON: mapping of question order -> answer info
     # Example: {"1": {"question_id": 12, "type": "mcq", "correct_choices": ["A"]}, ...}
@@ -58,6 +60,7 @@ class ExamAttempt(models.Model):
     score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     is_submitted = models.BooleanField(default=False)
     is_graded = models.BooleanField(default=False)  # New field to track if instructor has graded
+    answer_key = models.JSONField(null=True, blank=True, default=dict)  # Per-attempt answer key for student's randomized questions
     
     def __str__(self):
         return f"{self.exam.title} - {self.student.username}"
@@ -92,7 +95,7 @@ class ExamAttempt(models.Model):
         violations = self.violations.all()
         for violation in violations:
             if violation.grade_deduction:
-                total_deduction += violation.grade_deduction
+                total_deduction += float(violation.grade_deduction)
         
         # Apply deductions (minimum score is 0)
         final_score = max(0, base_score - total_deduction)
@@ -104,7 +107,7 @@ class ExamAttempt(models.Model):
         return sum(violation.grade_deduction for violation in self.violations.all() if violation.grade_deduction)
     
     def auto_grade_mcq(self):
-        """Automatically grade multiple choice / tf questions using the exam.answer_key.
+        """Automatically grade multiple choice / tf questions using the attempt.answer_key.
 
         This updates AttemptItem.is_correct and points_awarded for MCQ/TF items and
         recalculates the attempt score.
@@ -112,8 +115,8 @@ class ExamAttempt(models.Model):
         if not self.items.exists():
             return None
 
-        exam = self.exam
-        answer_key = exam.answer_key or {}
+        # Use attempt-specific answer key (for this student's randomized questions)
+        answer_key = self.answer_key or {}
 
         # Build a mapping question_id -> entry for quick lookup
         qmap = {}
@@ -136,25 +139,44 @@ class ExamAttempt(models.Model):
                 correct_choices = entry.get('correct_choices') or []
 
                 # Determine student's submitted choice letter
-                student_choice = (item.answer_choice or '').strip()
+                student_choice_letter = (item.answer_choice or '').strip()
+                student_answer_text = (item.answer_text or '').strip()
 
-                # If answer_choice is empty but answer_text present, try to map text to a letter
-                if not student_choice and item.answer_text:
-                    submitted = (item.answer_text or '').strip().lower()
+                # Try to map the student's answer to a choice letter
+                # First check if answer_choice is already set
+                if not student_choice_letter and student_answer_text:
+                    # Try to find matching choice by text
                     for choice in q.choices.all():
-                        if (choice.choice_text or '').strip().lower() == submitted or (choice.choice_letter or '').strip().lower() == submitted:
-                            student_choice = choice.choice_letter
+                        choice_text = (choice.choice_text or '').strip()
+                        choice_letter = (choice.choice_letter or '').strip()
+                        
+                        # Case-insensitive comparison
+                        if choice_text.lower() == student_answer_text.lower() or choice_letter.lower() == student_answer_text.lower():
+                            student_choice_letter = choice_letter
                             break
 
-                # Mark correctness
-                if student_choice and student_choice in correct_choices:
+                # Also check if the student submitted text matches a correct choice text directly
+                is_correct_by_text = False
+                if student_answer_text:
+                    # Get all correct choices for this question
+                    correct_choice_objects = q.choices.filter(choice_letter__in=correct_choices)
+                    for correct_choice in correct_choice_objects:
+                        if (correct_choice.choice_text or '').strip().lower() == student_answer_text.lower():
+                            is_correct_by_text = True
+                            student_choice_letter = correct_choice.choice_letter
+                            break
+
+                # Mark correctness - check both by letter and by text
+                is_correct_by_letter = student_choice_letter and student_choice_letter in correct_choices
+                
+                if is_correct_by_letter or is_correct_by_text:
                     item.is_correct = True
                     item.points_awarded = q.points
-                    item.instructor_notes = (item.instructor_notes or '') + f"\nAuto-graded: Correct ({student_choice})"
+                    item.instructor_notes = (item.instructor_notes or '') + f"\nAuto-graded: Correct ({student_choice_letter or student_answer_text})"
                 else:
                     item.is_correct = False
                     item.points_awarded = 0
-                    item.instructor_notes = (item.instructor_notes or '') + "\nAuto-graded: Incorrect"
+                    item.instructor_notes = (item.instructor_notes or '') + f"\nAuto-graded: Incorrect (submitted: {student_choice_letter or student_answer_text})"
 
                 item.save()
 

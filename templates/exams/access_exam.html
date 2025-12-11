@@ -28,6 +28,16 @@
                 <p>{{ token.expires_at|date:"M d, Y H:i" }}</p>
             </div>
         </div>
+        
+        <!-- Passing Score Display -->
+        <div class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div class="flex items-center">
+                <svg class="w-5 h-5 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <p class="text-green-800"><span class="font-semibold">Passing Score:</span> {{ exam.passing_score }}%</p>
+            </div>
+        </div>
     </div>
     
     {% if existing_attempt %}
@@ -56,16 +66,87 @@
             </form>
         {% endif %}
     {% else %}
-        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
-            <p class="font-semibold text-yellow-700">Important Notice</p>
-            <p class="text-yellow-700">Once you start the exam, the timer will begin and cannot be paused. Make sure you have a stable internet connection and are ready to begin.</p>
+        <!-- Important Notices -->
+        <div class="space-y-4 mb-6">
+            <!-- General Notice -->
+            <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4">
+                <div class="flex items-start">
+                    <svg class="w-6 h-6 text-yellow-600 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <div>
+                        <p class="font-bold text-yellow-800 text-lg mb-2"> Important Notice</p>
+                        <ul class="text-yellow-700 space-y-1 list-disc list-inside">
+                            <li>Once you start the exam, the timer will begin and <strong>cannot be paused</strong></li>
+                            <li>Make sure you have a <strong>stable internet connection</strong></li>
+                            <li>Ensure you are in a <strong>quiet environment</strong> without distractions</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Proctoring Notice -->
+            <div class="bg-red-50 border-l-4 border-red-500 p-4">
+                <div class="flex items-start">
+                    <svg class="w-6 h-6 text-red-600 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                    </svg>
+                    <div>
+                        <p class="font-bold text-red-800 text-lg mb-2"> Proctoring & Monitoring</p>
+                        <ul class="text-red-700 space-y-1 list-disc list-inside">
+                            <li><strong>Camera access required:</strong> Your webcam will monitor you during the exam</li>
+                            <li><strong>Single person only:</strong> Multiple faces detected will result in <strong>-{{ exam.violation_percentage }}% penalty per violation</strong></li>
+                            <li><strong>Stay visible:</strong> Keep your face clearly visible throughout the exam</li>
+                            <li><strong>No assistance:</strong> Having another person present is considered cheating</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Restriction Notice -->
+            <div class="bg-orange-50 border-l-4 border-orange-500 p-4">
+                <div class="flex items-start">
+                    <svg class="w-6 h-6 text-orange-600 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                    </svg>
+                    <div>
+                        <p class="font-bold text-orange-800 text-lg mb-2"> Tab & Window Restrictions</p>
+                        <ul class="text-orange-700 space-y-1 list-disc list-inside">
+                            <li><strong>Stay on exam tab:</strong> Switching tabs or windows will result in <strong>-{{ exam.violation_percentage }}% penalty per violation</strong></li>
+                            <li><strong>No external resources:</strong> Do not open other websites, documents, or applications</li>
+                            <li><strong>Fullscreen recommended:</strong> Minimize distractions by using fullscreen mode</li>
+                            <li><strong>All violations are logged:</strong> Your instructor will be notified of any suspicious activity</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Acknowledgment -->
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-4">
+                <div class="flex items-start">
+                    <svg class="w-6 h-6 text-blue-600 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <div>
+                        <p class="font-bold text-blue-800 text-lg mb-2"> By Starting This Exam, You Acknowledge:</p>
+                        <ul class="text-blue-700 space-y-1 list-disc list-inside">
+                            <li>You understand the proctoring and monitoring requirements</li>
+                            <li>You agree to follow all exam rules and restrictions</li>
+                            <li>You accept that violations will result in grade penalties</li>
+                            <li>You will complete the exam independently without assistance</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         </div>
         
         <form method="post">
             {% csrf_token %}
-            <div class="flex justify-between">
-                <a href="{% url 'exams:student_dashboard' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded">Cancel</a>
-                <button type="submit" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded">Start Exam</button>
+            <div class="flex justify-between items-center">
+                <a href="{% url 'exams:student_dashboard' %}" class="bg-gray-500 hover:bg-gray-600 text-white py-3 px-6 rounded-lg font-medium transition-colors">Cancel</a>
+                <button type="submit" class="bg-green-600 hover:bg-green-700 text-white py-3 px-6 rounded-lg font-bold text-lg transition-colors shadow-lg">
+                    I Understand - Start Exam
+                </button>
             </div>
         </form>
     {% endif %}

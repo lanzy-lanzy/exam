@@ -3,10 +3,22 @@ from .models import Exam, ExamToken, ExamAttempt, AttemptItem, ProctoringViolati
 
 @admin.register(Exam)
 class ExamAdmin(admin.ModelAdmin):
-    list_display = ('title', 'template', 'created_by', 'scheduled_at', 'duration_minutes', 'is_active')
+    list_display = ('title', 'template', 'created_by', 'duration_minutes', 'violation_percentage', 'passing_score', 'is_active')
     list_filter = ('template', 'created_by', 'is_active', 'scheduled_at')
     search_fields = ('title', 'description')
     readonly_fields = ('created_at',)
+    fieldsets = (
+        ('Exam Details', {
+            'fields': ('title', 'description', 'template', 'created_by', 'course', 'created_at')
+        }),
+        ('Exam Settings', {
+            'fields': ('duration_minutes', 'passing_score', 'violation_percentage', 'scheduled_at', 'is_active')
+        }),
+        ('Answer Key', {
+            'fields': ('answer_key',),
+            'classes': ('collapse',)
+        })
+    )
 
 @admin.register(ExamToken)
 class ExamTokenAdmin(admin.ModelAdmin):

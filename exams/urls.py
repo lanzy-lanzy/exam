@@ -43,6 +43,7 @@ urlpatterns = [
     path('print/<int:exam_id>/', views.print_exam_pdf, name='print_exam_pdf'),
     path('print/<int:exam_id>/answer-key/', views.print_answer_key_pdf, name='print_answer_key_pdf'),
     path('print/<int:exam_id>/answer-key/view/', views.view_answer_key, name='view_answer_key'),
+    path('export/<int:exam_id>/questionnaire/docx/', views.export_exam_questionnaire_docx, name='export_exam_questionnaire_docx'),
     # Person Detection API
     path('api/detect-person/', detect_person_api, name='detect_person_api'),
     # Course Enrollment

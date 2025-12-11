@@ -65,32 +65,154 @@
         </div>
     </div>
     
-    <!-- Exam Performance -->
+    <!-- Exam Performance List -->
     <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 text-gray-800">Exam Performance</h2>
+        <h2 class="text-xl font-bold mb-4 text-gray-800">Exam Performance & Breakdown</h2>
         {% if exam_performance %}
             <div class="overflow-x-auto">
-                <table class="min-w-full bg-white border border-gray-300">
-                    <thead>
-                        <tr class="bg-gray-100">
-                            <th class="py-2 px-4 border-b text-left">Exam</th>
-                            <th class="py-2 px-4 border-b text-left">Average Score</th>
-                            <th class="py-2 px-4 border-b text-left">Submissions</th>
+                <table class="min-w-full bg-white border border-gray-300 rounded-lg">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">Exam Title</th>
+                            <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">Questions</th>
+                            <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">Submissions</th>
+                            <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">Avg Score</th>
+                            <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">Avg Violations</th>
+                            <th class="px-6 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-gray-200">
                         {% for performance in exam_performance %}
-                        <tr class="border-b hover:bg-gray-50">
-                            <td class="py-2 px-4">{{ performance.exam.title }}</td>
-                            <td class="py-2 px-4">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-6 py-4">
+                                <div class="font-medium text-gray-900">{{ performance.exam.title }}</div>
+                                <div class="text-sm text-gray-500">{{ performance.exam.description|truncatewords:10 }}</div>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-700">
+                                {{ performance.total_questions }}
+                            </td>
+                            <td class="px-6 py-4 text-sm">
+                                <span class="font-medium text-blue-600">{{ performance.submission_count }}</span>
+                                <span class="text-gray-500">({{ performance.graded_count }} graded)</span>
+                            </td>
+                            <td class="px-6 py-4">
                                 <div class="flex items-center">
-                                    <span class="mr-2">{{ performance.avg_score }}%</span>
-                                    <div class="w-24 bg-gray-200 rounded-full h-2">
-                                        <div class="bg-blue-600 h-2 rounded-full" style="width: {{ performance.avg_score }}%"></div>
+                                    <span class="mr-2 font-bold text-lg {% if performance.avg_score >= 75 %}text-green-600{% elif performance.avg_score >= 50 %}text-yellow-600{% else %}text-red-600{% endif %}">
+                                        {{ performance.avg_score }}%
+                                    </span>
+                                    <div class="w-20 bg-gray-200 rounded-full h-2">
+                                        <div class="{% if performance.avg_score >= 75 %}bg-green-600{% elif performance.avg_score >= 50 %}bg-yellow-600{% else %}bg-red-600{% endif %} h-2 rounded-full" style="width: {{ performance.avg_score }}%"></div>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-2 px-4">{{ performance.submission_count }}</td>
+                            <td class="px-6 py-4 text-sm">
+                                {% if performance.avg_violations > 0 %}
+                                    <span class="bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs font-medium">{{ performance.avg_violations }}</span>
+                                {% else %}
+                                    <span class="text-gray-400">0</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4">
+                                <button onclick="toggleDetails('exam-{{ forloop.counter }}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium transition-colors">
+                                    View Details
+                                </button>
+                            </td>
+                        </tr>
+                        <!-- Hidden Details Row -->
+                        <tr id="exam-{{ forloop.counter }}" class="hidden">
+                            <td colspan="6" class="px-0 py-0">
+                                <div class="bg-gray-50 border-t-2 border-blue-600">
+                                    <!-- Score Breakdown Table -->
+                                    <div class="p-6">
+                                        <h3 class="text-lg font-bold text-gray-800 mb-4">📊 Detailed Statistics</h3>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                                            <div class="bg-white p-4 rounded-lg border border-gray-200">
+                                                <div class="text-sm text-gray-600">Total Questions</div>
+                                                <div class="text-2xl font-bold text-gray-900">{{ performance.total_questions }}</div>
+                                            </div>
+                                            <div class="bg-white p-4 rounded-lg border border-gray-200">
+                                                <div class="text-sm text-gray-600">Total Points</div>
+                                                <div class="text-2xl font-bold text-gray-900">{{ performance.total_points }}</div>
+                                            </div>
+                                            <div class="bg-white p-4 rounded-lg border border-gray-200">
+                                                <div class="text-sm text-gray-600">Avg Points Earned</div>
+                                                <div class="text-2xl font-bold text-blue-600">{{ performance.avg_points_earned }}</div>
+                                            </div>
+                                            <div class="bg-white p-4 rounded-lg border border-gray-200">
+                                                <div class="text-sm text-gray-600">Avg Deduction</div>
+                                                <div class="text-2xl font-bold text-red-600">-{{ performance.avg_deduction }}%</div>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Student Submissions -->
+                                        <h4 class="text-md font-bold text-gray-800 mb-3">👥 Student Submissions ({{ performance.student_attempts|length }})</h4>
+                                        <div class="overflow-x-auto">
+                                            <table class="min-w-full bg-white border border-gray-200 rounded-lg">
+                                                <thead class="bg-gray-100">
+                                                    <tr>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Student</th>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Answered</th>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Points</th>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Violations</th>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Deduction</th>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Score</th>
+                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-700">Submitted</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-gray-200">
+                                                    {% for attempt in performance.student_attempts %}
+                                                    <tr class="hover:bg-gray-50">
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            <span class="font-medium text-gray-900">{{ attempt.student.get_full_name|default:attempt.student.username }}</span>
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            <span class="{% if attempt.answered_questions < performance.total_questions %}text-yellow-600{% else %}text-green-600{% endif %} font-medium">
+                                                                {{ attempt.answered_questions }}/{{ performance.total_questions }}
+                                                            </span>
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            <span class="text-blue-600 font-medium">{{ attempt.earned_points }}/{{ performance.total_points }}</span>
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            {% if attempt.violations_count > 0 %}
+                                                                <span class="bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs font-medium">{{ attempt.violations_count }}</span>
+                                                            {% else %}
+                                                                <span class="text-gray-400">0</span>
+                                                            {% endif %}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            {% if attempt.total_deduction > 0 %}
+                                                                <span class="text-red-600 font-medium">-{{ attempt.total_deduction }}%</span>
+                                                            {% else %}
+                                                                <span class="text-gray-400">0%</span>
+                                                            {% endif %}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            {% if attempt.is_graded %}
+                                                                <span class="font-bold text-lg {% if attempt.score >= 75 %}text-green-600{% elif attempt.score >= 50 %}text-yellow-600{% else %}text-red-600{% endif %}">
+                                                                    {{ attempt.score|floatformat:2 }}%
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="text-gray-500 text-xs">Pending</span>
+                                                            {% endif %}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-500">
+                                                            {{ attempt.submitted_at|date:"M d, H:i" }}
+                                                        </td>
+                                                    </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        
+                                        <div class="mt-4 text-right">
+                                            <button onclick="toggleDetails('exam-{{ forloop.counter }}')" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded text-sm font-medium transition-colors">
+                                                Close Details
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -106,6 +228,17 @@
             </div>
         {% endif %}
     </div>
+    
+    <script>
+    function toggleDetails(examId) {
+        const detailsRow = document.getElementById(examId);
+        if (detailsRow.classList.contains('hidden')) {
+            detailsRow.classList.remove('hidden');
+        } else {
+            detailsRow.classList.add('hidden');
+        }
+    }
+    </script>
     
     <!-- Student Performance -->
     <div class="mb-8">

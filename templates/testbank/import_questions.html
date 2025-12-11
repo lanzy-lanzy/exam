@@ -9,14 +9,11 @@
     <div class="flex justify-between items-center mb-8">
         <div>
             <h1 class="text-3xl font-bold text-gray-900">Import Questions</h1>
-            <p class="text-gray-600 mt-2">Upload questions from Word, PDF, Excel, or CSV files</p>
+            <p class="text-gray-600 mt-2">Upload questions from Word</p>
         </div>
         <div class="flex space-x-3">
             <a href="{% url 'testbank:import_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors">
                 View Import History
-            </a>
-            <a href="{% url 'testbank:import_template' %}" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-2 rounded-lg font-medium transition-colors">
-                Download Templates
             </a>
             <a href="{% url 'testbank:question_list' %}" class="bg-green-100 hover:bg-green-200 text-green-700 px-4 py-2 rounded-lg font-medium transition-colors">
                 View Questions
@@ -56,21 +53,14 @@
                             <li>Mark correct answers with * or ✓</li>
                         </ul>
                     </div>
-                    <div>
-                        <strong>Excel/CSV Files:</strong>
-                        <ul class="list-disc list-inside mt-1 space-y-1">
-                            <li>Structured data with column headers</li>
-                            <li>Columns: question, type, choice_a, choice_b, etc.</li>
-                            <li>Specify correct_answer column for MCQs</li>
-                        </ul>
-                    </div>
+                   
                 </div>
             </div>
 
             <!-- Default Settings -->
             <div class="border-t pt-6">
                 <h3 class="text-lg font-medium text-gray-900 mb-4">Default Settings</h3>
-                <p class="text-sm text-gray-600 mb-4">These settings will be applied to questions that don't have specific values in the import file.</p>
+               
                 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <!-- Default Topic -->
@@ -125,7 +115,7 @@
                 <h3 class="text-sm font-medium text-amber-800 mb-2">💡 Import Guidelines</h3>
                 <div class="text-sm text-amber-700 space-y-2">
                     <p><strong>For Word/PDF files:</strong> Structure your questions with clear numbering (1., 2., etc.) and use A., B., C., D. for multiple choice options.</p>
-                    <p><strong>For Excel/CSV files:</strong> Use the provided template for best results. Required columns: question, type (mcq/tf/sa/la).</p>
+
                     <p><strong>File size limit:</strong> Maximum 10MB per file.</p>
                     <p><strong>Question types:</strong> mcq (Multiple Choice), tf (True/False), sa (Short Answer), la (Long Answer).</p>
                 </div>
@@ -168,7 +158,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const allowedExtensions = ['.docx', '.pdf', '.xlsx', '.csv'];
                 const fileExtension = fileName.toLowerCase().substring(fileName.lastIndexOf('.'));
                 if (!allowedExtensions.includes(fileExtension)) {
-                    alert('Please select a supported file format (.docx, .pdf, .xlsx, .csv).');
+                    alert('Please select a supported file format (.docx).');
                     e.target.value = '';
                     return;
                 }

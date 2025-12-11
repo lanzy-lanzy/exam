@@ -444,8 +444,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Filter questions
     function filterQuestions() {
-        const cards = document.querySelectorAll('.question-card');
-        const rows = document.querySelectorAll('.question-row');
+        const cards = document.querySelectorAll('#questions-card-view .dashboard-card');
+        const rows = document.querySelectorAll('#questions-table-view .question-row');
         let visibleCount = 0;
 
         // Filter cards
@@ -561,25 +561,29 @@ document.addEventListener('DOMContentLoaded', function() {
         filterQuestions();
     }
 
-    // Event listeners
+    // Event listeners with debouncing for search
+    let searchTimeout;
     searchInput.addEventListener('input', function() {
-        activeFilters.search = this.value.toLowerCase().trim();
-        filterQuestions();
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            updateFiltersFromUI();
+            applyFilters();
+        }, 300);
     });
 
     typeFilter.addEventListener('change', function() {
-        activeFilters.type = this.value;
-        filterQuestions();
+        updateFiltersFromUI();
+        applyFilters();
     });
 
     topicFilter.addEventListener('change', function() {
-        activeFilters.topic = this.value;
-        filterQuestions();
+        updateFiltersFromUI();
+        applyFilters();
     });
 
     bloomFilter.addEventListener('change', function() {
-        activeFilters.bloom = this.value;
-        filterQuestions();
+        updateFiltersFromUI();
+        applyFilters();
     });
 
     difficultyFilters.forEach(btn => {
@@ -595,15 +599,70 @@ document.addEventListener('DOMContentLoaded', function() {
                 this.classList.add('bg-blue-200', 'ring-2', 'ring-blue-500');
             }
 
-            filterQuestions();
+            updateFiltersFromUI();
+            applyFilters();
         });
     });
+
+    function updateFiltersFromUI() {
+        activeFilters = {
+            search: searchInput.value.toLowerCase().trim(),
+            type: typeFilter.value,
+            topic: topicFilter.value,
+            bloom: bloomFilter.value,
+            difficulty: Array.from(difficultyFilters)
+                .filter(btn => btn.classList.contains('bg-blue-200'))
+                .map(btn => parseInt(btn.dataset.difficulty))
+        };
+    }
+
+    function applyFilters() {
+         // Build query parameters
+         const params = new URLSearchParams();
+         if (activeFilters.search) params.append('search', activeFilters.search);
+         if (activeFilters.type) params.append('type', activeFilters.type);
+         if (activeFilters.topic) params.append('topic', activeFilters.topic);
+         if (activeFilters.bloom) params.append('bloom', activeFilters.bloom);
+         if (activeFilters.difficulty.length > 0) params.append('difficulty', activeFilters.difficulty[0]);
+         
+         const newUrl = params.toString() ? `?${params.toString()}` : window.location.pathname;
+         // Navigate to apply server-side filtering
+         window.location.href = newUrl;
+     }
 
     clearFiltersBtn.addEventListener('click', clearAllFilters);
     clearFiltersNoResultsBtn.addEventListener('click', clearAllFilters);
 
     cardViewBtn.addEventListener('click', switchToCardView);
     tableViewBtn.addEventListener('click', switchToTableView);
+
+    // Initialize filters from URL parameters
+    function initializeFiltersFromURL() {
+        const params = new URLSearchParams(window.location.search);
+        
+        if (params.has('search')) {
+            searchInput.value = params.get('search');
+        }
+        if (params.has('type')) {
+            typeFilter.value = params.get('type');
+        }
+        if (params.has('topic')) {
+            topicFilter.value = params.get('topic');
+        }
+        if (params.has('bloom')) {
+            bloomFilter.value = params.get('bloom');
+        }
+        if (params.has('difficulty')) {
+            const difficulty = parseInt(params.get('difficulty'));
+            difficultyFilters.forEach(btn => {
+                if (parseInt(btn.dataset.difficulty) === difficulty) {
+                    btn.classList.add('bg-blue-200', 'ring-2', 'ring-blue-500');
+                }
+            });
+        }
+        
+        updateFiltersFromUI();
+    }
 
     // Initialize view mode
     const savedViewMode = localStorage.getItem('questionViewMode');
@@ -612,6 +671,9 @@ document.addEventListener('DOMContentLoaded', function() {
     } else {
         switchToCardView();
     }
+
+    // Initialize filters from URL on page load
+    initializeFiltersFromURL();
 
     // Keyboard shortcuts
     document.addEventListener('keydown', function(e) {
